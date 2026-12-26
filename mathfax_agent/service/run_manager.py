@@ -29,6 +29,7 @@ from mathfax_agent.control.llm_two_stage import Provider, ScriptedProvider
 from mathfax_agent.control.preflight_scope import preflight
 from mathfax_agent.docs_writer.publish import publish
 from mathfax_agent.governance.budget_governor import BudgetGovernor, usage_totals
+from mathfax_agent.sandbox.toolchain import check_overrides
 from mathfax_agent.schemas.errors import MathfaxError
 from mathfax_agent.service.config import CARRIER_HINTS, ServerConfig
 from mathfax_agent.service.errors import ServiceError, not_found
@@ -115,6 +116,7 @@ class RunManager:
     def start(self, directive: str, fields: dict[str, Any], parent_id: str | None = None) -> dict[str, Any]:
         """Formalise and check a request, then stop at the approval checkpoint."""
         preflight(directive, allow_file=False)  # refusals cost nothing and create nothing
+        check_overrides()
         return self._launch(None, "run", directive=directive, fields=fields, parent_id=parent_id)
 
     def approve(self, project_id: str, directive: str, fields: dict[str, Any], spec_digest: Any,
@@ -124,6 +126,7 @@ class RunManager:
                 or not assumptions_digest:
             raise ServiceError(400, "SPEC_DIGEST_REQUIRED",
                                "approval needs the spec_digest and assumptions_digest of the statement you reviewed")
+        check_overrides()
         self.store.require_intact(project_id)
         meta = self.store.read(project_id)
         plan = meta.get("plan")
@@ -144,6 +147,7 @@ class RunManager:
         return self._launch(project_id, "approve")
 
     def resume(self, project_id: str, budget_usd: Any = None, confirm_increase: bool = False) -> dict[str, Any]:
+        check_overrides()
         self.store.require_intact(project_id)
         view = self.store.get(project_id)
         if view["status"] == AWAITING:
@@ -175,6 +179,17 @@ class RunManager:
         if thread:
             thread.join(timeout)
 
+    def _retry_of(self, directive: str, fields: dict[str, Any], parent_id: str | None) -> str | None:
+        """An earlier attempt at this exact request that errored before formalising anything is started over."""
+        for meta in self.store.metas():
+            if not meta["error"] or meta["request"]["directive"] != directive or meta["parent_id"] != parent_id:
+                continue
+            view = self.store.view(meta)
+            if view["status"] == "ERRORED_UNSEALED" and not view["formalised"] and not view["locked"]:
+                self.store.update(meta["project_id"], request={"directive": directive, "fields": fields})
+                return meta["project_id"]
+        return None
+
     # ------------------------------------------------------------------ worker
     def _launch(self, project_id: str | None, kind: str, **kwargs: Any) -> dict[str, Any]:
         with self._lock:
@@ -182,8 +197,8 @@ class RunManager:
                 raise ServiceError(409, "ENGINE_BUSY", "another verification is running; wait for it or stop it")
             try:
                 if project_id is None:
-                    project_id = self.store.create(kwargs["directive"], kwargs["fields"],
-                                                   kwargs["parent_id"])["project_id"]
+                    project_id = self._retry_of(kwargs["directive"], kwargs["fields"], kwargs["parent_id"]) \
+                        or self.store.create(kwargs["directive"], kwargs["fields"], kwargs["parent_id"])["project_id"]
                 run_id = f"r-{uuid.uuid4().hex[:12]}"
                 meta = self.store.read(project_id)
                 self.store.running.add(project_id)

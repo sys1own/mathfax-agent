@@ -411,7 +411,8 @@ def search(cp: CompiledProblem, facts: list[Fact], max_points: int = 400_000,
                 return True
         return False
 
-    if all(evaluate(a, env) for a in ready[0]) and descend(0):
+    # with no free variable the only bucket needs the solved values, so `complete` alone evaluates it
+    if (not order or all(evaluate(a, env) for a in ready[0])) and descend(0):
         values = {v: int(env[v]) for v in names}
         return EngineOutcome("CANDIDATE", "SMT_THEORY_SOLVE", (witness_candidate(cp, values),),
                              detail=f"witness {values}", diagnostics=diag)

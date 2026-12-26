@@ -30,6 +30,11 @@ BANNED_WORDS = (
     "run_elab", "run_meta", "run_tac", "initialize", "builtin_initialize", "import", "ofReduceBool",
     "ofReduceNat", "trustCompiler", "skipKernelTC", "opaque", "addDecl", "mkSorry",
 )
+# compiled evaluation reached through an option rather than a keyword, however it is spaced or quoted
+BANNED_PATTERNS = {
+    "+native": re.compile(r"\+\s*«?native(?![A-Za-z0-9_'])"),
+    "native := ": re.compile(r"(?<![A-Za-z0-9_'])«?native»?\s*:="),
+}
 BANNED_PREFIXES = ("#eval", "#exit", "#reduce", "#print", "#check_failure", "#guard_msgs")
 
 
@@ -70,6 +75,7 @@ def banned_constructs(source: str) -> tuple[str, ...]:
     code = strip_comments_and_strings(source)
     found = [w for w in BANNED_WORDS if re.search(rf"(?<![A-Za-z0-9_']){w}(?![A-Za-z0-9_'])", code)]
     found += [p for p in BANNED_PREFIXES if p in code]
+    found += [name for name, pattern in BANNED_PATTERNS.items() if pattern.search(code)]
     return tuple(found)
 
 
@@ -86,10 +92,12 @@ class LeanResult:
 
 
 def _candidate_binaries() -> list[str]:
+    override = os.environ.get("MATHFAX_LEAN")
+    if override:  # an explicit override is never skipped in favour of another binary
+        return [override] if Path(override).is_file() else []
     home = Path(os.environ.get("ELAN_HOME", Path.home() / ".elan"))
     pinned = home / "toolchains" / f"leanprover--lean4---v{PINNED_VERSION}" / "bin" / "lean"
-    return [c for c in (os.environ.get("MATHFAX_LEAN"), str(pinned), shutil.which("lean"), str(home / "bin" / "lean"))
-            if c and Path(c).is_file()]
+    return [c for c in (str(pinned), shutil.which("lean"), str(home / "bin" / "lean")) if c and Path(c).is_file()]
 
 
 @lru_cache(maxsize=4)

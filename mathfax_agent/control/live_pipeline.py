@@ -35,6 +35,7 @@ from mathfax_agent.governance.feedback_transducer import AdmissionSummary, trans
 from mathfax_agent.governance.mome_archive import Archive
 from mathfax_agent.governance.progress_functional import ProgressInputs, entailed, score
 from mathfax_agent.governance.refutation_ledger import move_key, rung0
+from mathfax_agent.sandbox.toolchain import check_overrides
 from mathfax_agent.schemas.certificates import (
     AutoformalizationAudit,
     BaseModelWitnessCert,
@@ -53,7 +54,7 @@ from mathfax_agent.schemas.exit_codes import VERDICT_EXIT
 from mathfax_agent.schemas.lean_spec import InitLock, LeanTargetSpec
 from mathfax_agent.schemas.mathir import MathProblemSpec
 from mathfax_agent.storage.frozen_lock import verify_lock
-from mathfax_agent.storage.manifest import unseal
+from mathfax_agent.storage.manifest import MANIFEST_NAME, claims_evidence, unseal
 from mathfax_agent.storage.sealing import SealTag, canonical_jcs, seal_jcs
 from mathfax_agent.storage.state_db import DB_NAME, StateDB
 
@@ -536,11 +537,15 @@ def start_run(source: str, workspace: str | Path, options: RunOptions, approve: 
     """Refusals raised by preflight happen before the workspace is created."""
     emit = on_event or (lambda _e: None)
     pre = preflight(source, allow_file)
-    if (Path(workspace) / DB_NAME).is_file():
+    check_overrides()
+    again = (Path(workspace) / DB_NAME).is_file()
+    if again and not _reusable(workspace):
         raise SpecError(f"{workspace} already holds a run; use `mathfax resume`")
     db = StateDB(workspace)
     try:
         store = RunStore(db)
+        if again:
+            unseal(workspace, db)
         db.put("config", asdict(options))
         revised = False
         if pre.spec is None:
@@ -575,6 +580,19 @@ def start_run(source: str, workspace: str | Path, options: RunOptions, approve: 
         db.close()
 
 
+def _reusable(workspace: str | Path) -> bool:
+    """A run that stopped before anything was locked or published (say, on a missing API key) may start over.
+
+    Its billing chain stays, so what was already spent still counts against the cap.
+    """
+    db = StateDB(workspace, read_only=True)
+    try:
+        published = (Path(workspace) / MANIFEST_NAME).is_file() or claims_evidence(db)
+        return not published and db.get("init_lock") is None and not db.keys("cert:")
+    finally:
+        db.close()
+
+
 def resume_run(workspace: str | Path, approve: bool = False, budget_usd: float | None = None,
                max_cycles: int | None = None, on_event: Event | None = None,
                provider_factory: ProviderFactory = make_provider, control: Control | None = None) -> RunResult:
@@ -586,6 +604,7 @@ def resume_run(workspace: str | Path, approve: bool = False, budget_usd: float |
         config = db.get("config")
         if db.get("audit") is None:
             raise SpecError("the run stopped before a specification was formalised; start it again")
+        check_overrides()
         previous = db.get("verdict") or {}
         verify_ledger(RunStore(db), workspace)  # never extend, or re-seal, a ledger that was edited
         unseal(workspace, db)

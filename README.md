@@ -109,7 +109,7 @@ Optional, through the `solvers` extra: `python-flint` (Arb, needed for real-root
 On Ubuntu or Debian the Clarabel build also expects a static `libcblas.a`, which the distribution does not ship; its `libblas.a` already contains those symbols:
 
 ```bash
-sudo apt-get install libblas-dev liblapack-dev gfortran
+sudo apt-get install libblas-dev liblapack-dev liblapacke-dev gfortran
 ```
 
 ```bash

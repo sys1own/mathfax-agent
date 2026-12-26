@@ -25,7 +25,7 @@ from mathfax_agent.docs_writer.audit import audit
 from mathfax_agent.governance.budget_governor import BudgetGovernor, usage_totals
 from mathfax_agent.sandbox import lean_worker, rust_worker, sat_worker
 from mathfax_agent.schemas.certificates import BaseModelWitnessCert
-from mathfax_agent.schemas.errors import IntegrityError, MathfaxError
+from mathfax_agent.schemas.errors import IntegrityError, MathfaxError, ToolchainError
 from mathfax_agent.service.errors import ServiceError
 from mathfax_agent.service.project_service import SERVER_DIR, ProjectStore
 from mathfax_agent.service.run_manager import RunManager
@@ -233,6 +233,8 @@ class EvidenceService:
         except IntegrityError as exc:
             self.store.mark_tampered(project_id, str(exc))
             return {"status": "TAMPERED", "checks": [], "detail": self.runs.scrub(str(exc)), "replayed": replay}
+        except ToolchainError:
+            raise
         except MathfaxError as exc:
             return {"status": "NOT_SEALED", "checks": [], "detail": self.runs.scrub(str(exc)), "replayed": False}
         return {"status": "VERIFIED" if replay else "SEALS_OK", "checks": checks, "detail": "", "replayed": replay,

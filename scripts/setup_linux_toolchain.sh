@@ -3,7 +3,7 @@
 # CaDiCaL for LRAT proofs, and the pinned Lean toolchain. Run with sudo rights.
 set -euo pipefail
 sudo apt-get update
-sudo apt-get install -y cadical libblas-dev liblapack-dev libgfortran-13-dev libgfortran5 libgmp-dev
+sudo apt-get install -y cadical libblas-dev liblapack-dev liblapacke-dev libgfortran-13-dev libgfortran5 libgmp-dev
 # Debian's libblas.a already contains the CBLAS symbols netlib-src asks for under the name libcblas.a.
 arch_lib="/usr/lib/$(uname -m)-linux-gnu"
 sudo ln -sf "${arch_lib}/libblas.a" /usr/local/lib/libcblas.a

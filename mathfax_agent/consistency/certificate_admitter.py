@@ -51,6 +51,16 @@ def _lean_label(version: str) -> str:
     return f"{head})" if cut and head.count("(") > head.count(")") else head
 
 
+# Certificate classes allowed to depend on Lean's compiled evaluator (and then only at Tier 2). No engine
+# in this build emits such a proof, so none is listed.
+REFLECTION_CERT_KINDS: frozenset[str] = frozenset()
+
+
+def _unpermitted_reflection(cert_kind: str, verdict: axiom_auditor.AxiomVerdict) -> bool:
+    reflected = verdict.tier is TrustTier.TIER_2_INDEPENDENT_PROOF_CHECKER
+    return reflected and cert_kind not in REFLECTION_CERT_KINDS
+
+
 def replay_evidence(cp: CompiledProblem, evidence: dict) -> tuple[bool, str]:
     """Re-run the independent (non-Lean) checker named by the evidence."""
     checker = evidence.get("checker")
@@ -150,10 +160,11 @@ class CertificateAdmitter:
             verdict = axiom_auditor.audit(result, THEOREM)
             if verdict.tier is None:
                 return Admission(None, verdict.reason, result.errors, lean_ms=lean_ms)
+            if _unpermitted_reflection(candidate.cert_kind, verdict):
+                return Admission(None, f"{candidate.cert_kind} may not rest on compiled reflection: "
+                                 f"{', '.join(verdict.axioms)}", lean_ms=lean_ms)
             lean = LeanReplay(source=source, theorem=THEOREM, axioms_used=verdict.axioms,
                               verified_kernels=result.verified_kernels, lean_version=result.lean_version)
-            if verdict.tier is TrustTier.TIER_2_INDEPENDENT_PROOF_CHECKER:
-                tier = verdict.tier
         elif not candidate.evidence.get("checker"):
             return Admission(None, "candidate carries neither a proof nor checkable evidence")
         elif tier is TrustTier.TIER_1_LEAN_KERNEL:
@@ -228,6 +239,8 @@ class CertificateAdmitter:
         verdict = axiom_auditor.audit(result, cert.lean.theorem)
         if verdict.tier is None:
             return False, f"kernel replay rejected: {verdict.reason}"
+        if _unpermitted_reflection(cert.cert_kind, verdict):
+            return False, "kernel replay rests on compiled reflection, which this certificate class may not use"
         if cert.trust_tier is TrustTier.TIER_1_LEAN_KERNEL and verdict.tier is not TrustTier.TIER_1_LEAN_KERNEL:
             return False, "Tier 1 claim not reproduced"
         return True, "kernel replay reproduced"

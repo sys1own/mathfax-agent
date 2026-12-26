@@ -6,6 +6,7 @@ from typing import Any
 
 from mathfax_agent.control.live_pipeline import start_run
 from mathfax_agent.control.preflight_scope import preflight
+from mathfax_agent.sandbox.toolchain import check_overrides
 from mathfax_agent.schemas.claims import claim_statement
 from mathfax_agent.schemas.errors import MathfaxError
 from mathfax_agent.service.errors import ServiceError
@@ -21,6 +22,7 @@ class PlanService:
 
     def plan(self, directive: str, fields: dict[str, Any], parent_id: str | None = None) -> dict[str, Any]:
         preflight(directive, allow_file=False)
+        check_overrides()
         with self.runs.exclusive():
             project_id = self.store.create(directive, fields, parent_id)["project_id"]
             factory = self.runs.provider_factory(lambda _line: None, lambda: False)
@@ -32,6 +34,9 @@ class PlanService:
                 detail = self.runs.scrub(str(exc))
                 self.store.update(project_id, error={"code": exc.reason_code, "detail": detail})
                 spent = self.store.ledger(project_id)["settled_usd"]
+                if not spent:  # nothing was billed and nothing formalised: leave no broken project behind
+                    self.store.discard(project_id)
+                    project_id = None
                 raise ServiceError(422, exc.reason_code, detail, project_id=project_id, spent_usd=spent) from exc
         return self.card(project_id)
 

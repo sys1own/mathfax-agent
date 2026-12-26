@@ -24,7 +24,7 @@ from mathfax_agent.governance.budget_governor import usage_totals
 from mathfax_agent.governance.primal_dual_engine import p_impossible
 from mathfax_agent.schemas.certificates import BaseModelWitnessCert
 from mathfax_agent.schemas.claims import claim_outcome, claim_statement
-from mathfax_agent.schemas.errors import IntegrityError, MathfaxError
+from mathfax_agent.schemas.errors import IntegrityError, MathfaxError, ToolchainError
 from mathfax_agent.schemas.exit_codes import VERDICT_EXIT, MathfaxExitCode
 from mathfax_agent.service.errors import ServiceError, not_found
 from mathfax_agent.storage.manifest import MANIFEST_NAME, ledger_seals
@@ -56,7 +56,7 @@ def group_of(verdict: str, reason: str) -> str:
         return "STALLED"
     if reason in ("FATAL_INTEGRITY_HALT", "FATAL_TOOLCHAIN_HALT") or verdict.startswith("FATAL_"):
         return "HALT"
-    if verdict == "FAILED":
+    if verdict in ("FAILED", "ERRORED_UNSEALED"):
         return "FAILED"
     return verdict  # RUNNING or DRAFT
 
@@ -141,6 +141,8 @@ class ProjectStore:
             if known and known[0] == key:
                 return known[1], known[2]
             state, detail = verify_state(self.workspace(project_id)), ""
+        except ToolchainError:  # a broken checker says nothing about the workspace
+            raise
         except IntegrityError as exc:
             key, state, detail = "", "TAMPERED", str(exc)
         except (MathfaxError, sqlite3.Error, ValueError, KeyError, TypeError, OSError) as exc:
@@ -259,6 +261,11 @@ class ProjectStore:
         if trashed:
             return [{"project_id": m["project_id"], "name": m["name"]} for m in metas]
         return [self.view(m) for m in metas]
+
+    def discard(self, project_id: str) -> None:
+        """Remove a project that never got as far as a billed call or a formal statement."""
+        with self._lock:
+            shutil.rmtree(self.path(project_id))
 
     # ------------------------------------------------------------------ trash and undo
     def trash(self, project_id: str) -> dict[str, Any]:
