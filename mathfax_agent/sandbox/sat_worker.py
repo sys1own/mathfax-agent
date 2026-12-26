@@ -10,6 +10,7 @@ from pathlib import Path
 from mathfax_agent.sandbox.limits import ResourceLimits
 from mathfax_agent.sandbox.runner import run_command
 from mathfax_agent.schemas.errors import SandboxTimeoutError, ToolchainError
+from mathfax_agent.storage.sealing import file_blake3
 
 Clause = list[int]
 LratStep = tuple[int, tuple[int, ...], tuple[int, ...]]
@@ -107,3 +108,7 @@ def solve(nvars: int, clauses: list[Clause], timeout_s: float = 30.0) -> SatResu
             out = run_command([cake, str(cnf), str(proof)], limits=ResourceLimits(wall_seconds=timeout_s))
             verified, checker = "s VERIFIED UNSAT" in out.stdout, "cake_lpr"
         return SatResult("UNSAT", lrat=text, lrat_verified=verified, checker=checker, duration_ms=proc.duration_ms)
+
+
+def file_digest(nvars: int, clauses: list[Clause]) -> str:
+    return file_blake3(dimacs(nvars, clauses).encode("ascii"))

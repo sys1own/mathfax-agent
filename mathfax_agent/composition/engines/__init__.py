@@ -1,1 +1,1 @@
-"""composition engines layer of mathfax-agent."""
+"""Untrusted witness and proof builders."""

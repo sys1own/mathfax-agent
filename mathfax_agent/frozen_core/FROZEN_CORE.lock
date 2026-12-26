@@ -1,0 +1,28 @@
+{
+  "files": {
+    "frozen_core/__init__.py": "1cff0520f9f6e297f64882cc82b0f6e5fce295b669d92746042d556639335ce1",
+    "frozen_core/axiom_auditor.py": "7bbb5cb4a8dee83007034659b54a24e2b34824d03bcafb2d0d7c62850fb984e8",
+    "frozen_core/capabilities.py": "eceec83ced1473494f66e900d8fadc29f3dde36b5f19d9e4077d8ec51110f64e",
+    "frozen_core/duhem_quine.py": "41033511cb8ddde34d1b186d82a6e0353782e7406af6beadbefd88d09f4f05fd",
+    "frozen_core/epistemic_gates.py": "482f3e80ec7731f152c7ebec51064340cdb86d0329d1b86d6f4b1b9a2bc4bf18",
+    "frozen_core/expr_parser.py": "c11cc581d232a5edff9b5b6d0d2b6a285a6fb96d68443945eb670681295f63fd",
+    "frozen_core/fragment_router.py": "1cb10dedee36e2901656d4686b880064e2075226f34d6868aba269d717a4f4f1",
+    "frozen_core/lean/Lrat.lean": "f4d34e864161bb411c396b478af0c4e72770c2996e017024982c4bcac082be26",
+    "frozen_core/lean_emitter.py": "10e2c58cf719af49b688bcf8c2b6363aaf595d3e2f6320c15d0d4d239d00f5c2",
+    "frozen_core/mathir_compiler.py": "8c6d80ed3538ee8b1fcce70657c1e8441d386b70ed193498626454eaebe1d798",
+    "frozen_core/total_fsm.py": "901b0f47e2c74458d032e9e9996a3c590ffc9989f6af9484f94f2e309d78a9a5"
+  },
+  "merkle_blake3": "a9fbcd49b4c6d014de50b9b54b50db50d38f8501c2aca39d1dc0d7d4f5d205a5",
+  "runtime_sources": {
+    "crates/mathfax_core_runtime/Cargo.toml": "b24ac67ee07787ad2a2d5878a29f991f1922621beff2805f19e6334cac7059b5",
+    "crates/mathfax_core_runtime/src/bin/mathfax_core_cli.rs": "9e7de28753bd34f4c3ad918690233bb0220ef2daa942fbd7f328f9a2c39acbf5",
+    "crates/mathfax_core_runtime/src/certificates.rs": "b904e2f6cf493bf27484d7967951e49f89a27d6199fb65ee18e48e350e97298e",
+    "crates/mathfax_core_runtime/src/clarabel_sdp.rs": "f5d0319ed318d45ddb5e0cff5091c8009843640ea616a4dfb23d94d2886268cb",
+    "crates/mathfax_core_runtime/src/farkas_exact.rs": "5543143a04f64486d5f46edb072deac7d88ed58f56354eaddf0f56cc80c88126",
+    "crates/mathfax_core_runtime/src/his.rs": "dac7bc43960d5b2907b2a3be1d90295d6631767fc2d0ff27163ae5e74861e5fa",
+    "crates/mathfax_core_runtime/src/krawczyk.rs": "b3331fe94950e1ee98da695030d545aa882c05fe9ea89a28bcf959df1066b07c",
+    "crates/mathfax_core_runtime/src/lib.rs": "6778ec69dd632124dadeec4a838c424ee430a21273187330b3611620f2ce1f9a",
+    "crates/mathfax_core_runtime/src/sos_rational.rs": "66557de514fcd9ade33fa31dce1b2d5120b93325b301d833d1cba52f6e9af4dc"
+  },
+  "schema_version": "mathfax.frozen_core.v1"
+}
