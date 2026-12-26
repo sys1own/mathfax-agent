@@ -99,6 +99,16 @@ Requirements, on Linux (tested) or macOS (not tested):
 
 Optional, through the `solvers` extra: `python-flint` (Arb, needed for real-root certificates) and `pyscipopt` (SCIP).
 
+On Ubuntu or Debian the Clarabel build also expects a static `libcblas.a`, which the distribution does not ship; its `libblas.a` already contains those symbols:
+
+```bash
+sudo apt-get install libblas-dev liblapack-dev gfortran
+```
+
+```bash
+sudo ln -s /usr/lib/x86_64-linux-gnu/libblas.a /usr/local/lib/libcblas.a
+```
+
 From a source checkout:
 
 ```bash
