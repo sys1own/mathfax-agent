@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mathfax-agent"
+version = "0.1.0"
+description = "Mathematical problem solving with competing primal-dual search and Lean 4 verified certificates"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7,<3",
+    "blake3>=0.4",
+    "click>=8.1",
+    "httpx>=0.27",
+    "z3-solver>=4.13",
+    "cvc5>=1.2",
+]
+
+[project.optional-dependencies]
+solvers = ["pyscipopt>=6.0", "python-flint>=0.7"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+mathfax = "mathfax_agent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mathfax_agent*"]
+
+[tool.setuptools.package-data]
+mathfax_agent = ["pricing.json", "frozen_core/lean/*.lean", "frozen_core/FROZEN_CORE.lock", "_bin/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: calls the real DeepSeek API and spends money (deselect with -m 'not live')"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["UP042"]

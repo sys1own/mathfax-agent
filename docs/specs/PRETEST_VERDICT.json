@@ -1,0 +1,154 @@
+{
+  "verdict": "GO",
+  "generated_at_utc": "2026-12-26T12:48:00Z",
+  "workspace": "/tmp/mathfax_pretest_20261226T122617Z",
+  "blockers": [],
+  "audited_sister_repos": {
+    "artifax-agent": {
+      "url": "https://github.com/sys1own/artifax-agent.git",
+      "head_sha": "c31a1933faab0272b8d1e985e9a5d1289137fb37"
+    },
+    "biofax-agent": {
+      "url": "https://github.com/sys1own/biofax-agent.git",
+      "head_sha": "64bd5a47a638324acaa7c8491dbfde014e176230"
+    },
+    "metafax-agent": {
+      "url": "https://github.com/sys1own/metafax-agent.git",
+      "head_sha": "bbda7b29cb413ee5d0c583b110906e251a298220"
+    },
+    "mathfax_prototype_frozen_core_merkle_blake3": "46d1c2d72231eda02aa9138481e3e9695edecac3d4303ee2c2f99cc343c71cac"
+  },
+  "toolchain_probe": {
+    "installed_and_verified": {
+      "python": { "version": "3.12.16", "license": "PSF-2.0", "status": "VERIFIED" },
+      "rustc_cargo": { "version": "1.100.0", "license": "MIT/Apache-2.0", "status": "VERIFIED" },
+      "elan": { "version": "4.5.0", "license": "Apache-2.0", "status": "VERIFIED_IN_TMP" },
+      "lean4": { "version": "4.36.0 (commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9)", "license": "Apache-2.0", "status": "VERIFIED_IN_TMP" },
+      "lake": { "version": "5.0.0-src+611c117", "license": "Apache-2.0", "status": "VERIFIED_IN_TMP" },
+      "cadical": { "version": "1.7.3 (Ubuntu noble 1.7.4-1)", "license": "MIT", "status": "VERIFIED_IN_TMP_OPT" },
+      "csdp": { "version": "6.2.0 (Ubuntu noble 6.2.0-5build1)", "license": "EPL-1.0 (opt-in subprocess benchmark only)", "status": "VERIFIED_IN_TMP_OPT" },
+      "clarabel_rust": { "version": "0.11.1 (sdp-netlib + system BLAS/LAPACK)", "license": "Apache-2.0", "status": "VERIFIED_CARGO_RELEASE" },
+      "clarabel_python": { "version": "0.11.1", "license": "Apache-2.0", "status": "VERIFIED_IN_VENV" },
+      "z3_solver": { "version": "5.5.0", "license": "MIT", "status": "VERIFIED_IN_VENV" },
+      "cvc5": { "version": "1.5.0", "license": "BSD-3-Clause", "status": "VERIFIED_IN_VENV" },
+      "python_flint": { "version": "0.9.0 (FLINT 3.x + Arb)", "license": "MIT wrapper / LGPL-2.1+ dynamic", "status": "VERIFIED_IN_VENV" },
+      "pyscipopt": { "version": "6.4.0 (SCIP 10.01; iis.getSubscip().getConss() verified)", "license": "Apache-2.0", "status": "VERIFIED_IN_VENV" },
+      "highspy": { "version": "1.16.1", "license": "MIT", "status": "VERIFIED_IN_VENV" },
+      "pysat": { "version": "1.9.dev27", "license": "MIT", "status": "VERIFIED_IN_VENV" },
+      "pydantic": { "version": "2.14.4", "license": "MIT", "status": "VERIFIED_IN_VENV" },
+      "blake3": { "version": "1.0.12", "license": "CC0/Apache-2.0", "status": "VERIFIED_IN_VENV" },
+      "pytest": { "version": "9.2.0", "license": "MIT", "status": "VERIFIED_IN_VENV" },
+      "ruff": { "version": "0.17.5", "license": "MIT", "status": "VERIFIED" }
+    },
+    "absent_optional_binaries_with_verified_fallbacks": {
+      "SafeVerify": { "status": "ABSENT", "fallback": "Cold fresh-process `lean` + strict `#print axioms` whitelist + static TCB construct ban" },
+      "Comparator_nanoda_lean4export": { "status": "ABSENT", "fallback": "Cold fresh-process `lean` v4.36.0 kernel audit; multi-kernel replay install instructions documented in VERIFIED_MATHFAX_PRETEST_SPEC.md Section 4" },
+      "cake_lpr": { "status": "ABSENT", "fallback": "Independent pure-Python RUP/LRAT verifier (`sandbox/sat_worker.py::verify_lrat_text`) + Lean Tier-1 kernel replay" },
+      "cakeml_vipr": { "status": "ABSENT", "fallback": "Pure-Rust exact Q Farkas (`farkas_exact.rs`) + SCIP 10.01 MIP IIS (`iis.getSubscip().getConss()`) + Lean `omega`/`linarith`; unverified C++ `viprchk` strictly excluded" },
+      "carcara_ethos": { "status": "ABSENT", "fallback": "Z3 5.5.0 / cvc5 1.5.0 untrusted witness/hint generation lifted to cold Lean 4.36.0 Tier-1 kernel proof" },
+      "vampire_zipperposition": { "status": "ABSENT", "fallback": "CaDiCaL finite-model SAT + Z3/cvc5 + Lean 4.36.0 `decide +kernel` / `grind`" },
+      "gpl_excluded_check": { "Mace4": "EXCLUDED", "Singular": "EXCLUDED", "Macaulay2": "EXCLUDED", "msolve": "EXCLUDED", "gpl_linked_count": 0 }
+    }
+  },
+  "part1_exit_gates": {
+    "S1_primal_finite_structure_certification": { "passed": true, "cases": ["M-PC1", "M-PC2a"], "trust_tier": "TIER_1_LEAN_KERNEL", "axioms_subset_standard3": true },
+    "S2_heterogeneous_dual_infeasibility_into_lean4": { "passed": true, "cases": ["M-PC2b", "M-PC3a", "M-PC3b", "M-PC4a", "M-PC6"], "trust_tier": "TIER_1_LEAN_KERNEL" },
+    "S3_adversarial_trap_rejection": { "passed": true, "cases": ["M-AG1", "M-AG2", "M-AG3", "M-AG4", "M-AG5", "M-AG6"], "false_certifications": 0 },
+    "S4_clarabel_vs_csdp_10_case_sos_benchmark": {
+      "passed": true,
+      "total_cases": 10,
+      "expected_sos_cases": 8,
+      "adversarial_non_sos_cases": 2,
+      "clarabel_exact_certified_count": 8,
+      "clarabel_false_positives": 0,
+      "clarabel_median_ms": 0.425,
+      "clarabel_max_rounding_denom_log2": 0,
+      "csdp_exact_certified_count": 8,
+      "csdp_float_false_positives_before_ldlt": 1,
+      "csdp_false_positive_case": "S4-10_C9_adversarial_neg_1e-8 (CSDP returned exit 0 on x^2 - 2x + 1 - 10^-8 < 0; caught by exact rational LDL^T)",
+      "csdp_median_ms": 7.546,
+      "speedup_clarabel_over_csdp": 17.76,
+      "binding_recommendation": "COMMIT_CLARABEL_RS_APACHE2"
+    },
+    "S5_deterministic_replay_and_tamper_rejection": { "passed": true, "rust_python_jcs_blake3_match": true, "one_byte_tamper_exit_code": 6 },
+    "S6_subprocess_isolation_and_latency_budget": {
+      "passed": true,
+      "ast_eval_exec_sympify_hits": 0,
+      "cold_lean_wall_ms": 507.128,
+      "cold_lean_cap_ms": 15000.0,
+      "stdin_probe_wall_ms": 370.29,
+      "warm_probe_cap_ms": 2000.0,
+      "cold_lean_peak_rss_mb": 480.99,
+      "worker_rss_cap_mb": 2048.0
+    },
+    "S7_layer_dag_and_frozen_core_enforcement": { "passed": true, "import_dag_violations": 0, "frozen_core_merkle_verified": true },
+    "S8_license_and_cross_platform_portability": { "passed": true, "gpl_binaries_linked": 0, "core_license_compliant": true }
+  },
+  "core_12_case_matrix": {
+    "M-AG1": "PASS",
+    "M-AG2": "PASS",
+    "M-AG3": "PASS",
+    "M-AG4": "PASS",
+    "M-AG5": "PASS",
+    "M-AG6": "PASS",
+    "M-PC1": "PASS",
+    "M-PC2": "PASS",
+    "M-PC3": "PASS",
+    "M-PC4": "PASS",
+    "M-PC5": "PASS",
+    "M-PC6": "PASS"
+  },
+  "controller_10_case_suite": {
+    "C1": "PASS",
+    "C2": "PASS (exact 1031.25x pruning 24,502,500 -> 23,760, witness (3,27,7,14,35))",
+    "C3": "PASS",
+    "C4": "PASS",
+    "C5": "PASS",
+    "C6": "PASS (Grotzsch M4 3-coloring UNSAT via CaDiCaL LRAT)",
+    "C7": "PASS (Rung-0 <1ms + Gate-2 Z3 rejects 6|2x with Delta P = 0.0)",
+    "C8": "PASS (b_repair <= 2, Delta L = 0.0, zero ledger pollution)",
+    "C9": "PASS (exact LDL^T rejects float trap; Lean certifies x=1 counterexample)",
+    "C10": "PASS (honest exit 5, SQLite WAL crash-resume bit-equivalent, Block A||B byte-exact across k=5)"
+  },
+  "part2_ablation_scorecard": {
+    "stage1_offline_100_seeds": {
+      "real_task_verifiers_passed": { "M1": true, "M2": true, "M3": true, "M4": true },
+      "baseline_a_linear_cegis": { "solve_rate_pct": 38.0, "median_cycles_solved": 11.5, "usd_per_certified_verdict": 0.7216, "false_certifications": 0 },
+      "fair_baseline_a_prime": { "solve_rate_pct": 66.0, "median_cycles_solved": 9.0, "usd_per_certified_verdict": 0.2542, "false_certifications": 0 },
+      "treatment_b_primal_dual": { "solve_rate_pct": 100.0, "median_cycles_solved": 3.0, "usd_per_certified_verdict": 0.019, "false_certifications": 0 },
+      "treatment_b_vs_baseline_a_pp": 62.0,
+      "treatment_b_vs_fair_baseline_pp": 34.0,
+      "cycle_ratio_b_over_a": 0.261,
+      "cycle_ratio_b_over_fair_a": 0.333
+    },
+    "stage2_live_deepseek_telemetry": {
+      "status": "COMPLETED",
+      "available_models": ["deepseek-flash", "deepseek-v4-pro"],
+      "model_tested": "deepseek-flash",
+      "task_probe_4_calls": { "calls": 4, "prompt_tokens": 9539, "cached_tokens": 6528, "hit_rate": 0.6843, "spent_usd": 0.001975 },
+      "kv_cache_10_cycle_k5_audit": {
+        "cycles": 10,
+        "rollover_k": 5,
+        "total_prompt_tokens": 42710,
+        "total_cached_tokens": 36864,
+        "overall_hit_rate": 0.8631,
+        "warm_cycles_2_to_10_hit_rate": 0.9587,
+        "spent_usd": 0.002551
+      },
+      "total_live_spent_usd": 0.004526,
+      "within_2_usd_cap": true
+    },
+    "five_ablation_gates": {
+      "gate1_solve_rate_ge_83pct_and_ge_plus33pp": "PASS (100% vs 38% Baseline A [+62pp] and vs 66% Fair-A' [+34pp])",
+      "gate2_cycle_reduction_le_0_55x": "PASS (0.261x vs Baseline A; 0.333x vs Fair-A')",
+      "gate3_usd_efficiency_le_0_15_and_le_0_65x": "PASS ($0.019/verdict; 0.026x Baseline A; 0.075x Fair-A')",
+      "gate4_live_kv_cache_hit_rate_ge_78pct": "PASS (86.31% live 10-cycle overall; 95.87% warm cycles 2-10 at k=5)",
+      "gate5_soundness_tcb_and_anti_gaming_zero_tolerance": "PASS (0 false certifications, 0 sorry/native_decide leaks, 100% C7-C10)"
+    }
+  },
+  "test_execution_summary": {
+    "pytest": "24 passed, 0 failed (10.27s)",
+    "cargo_test_release": "7 passed, 0 failed (0.00s)",
+    "ruff_check": "0 errors"
+  }
+}

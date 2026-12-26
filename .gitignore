@@ -1,0 +1,14 @@
+target/
+build/
+dist/
+*.egg-info/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.venv/
+mathfax_agent/_bin/
+*.db
+*.db-wal
+*.db-shm
+.env

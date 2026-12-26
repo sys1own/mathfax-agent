@@ -1,0 +1,4709 @@
+Master Architecture Blueprint (Part 2): Primal–Dual Neuro-Symbolic Search, Context Engineering, and Long-Horizon Exploration for mathfax-agent
+Layers 3 (governance/) and 4 (control/) of mathfax-agent upgrade the inherited -fax verification stack from linear counterexample-guided repair and physical meet-in-the-middle synthesis into a Competing Primal–Dual Neuro-Symbolic Exploration Engine engineered for universal mathematics. Treating Part 1's deterministic verification core (Layers 0–2, canonical MathIR, the Lean 4 Kernel plus Stratified Solver Portfolio, the Autoformalization Sanity Gate, the 3-tier TCB honesty rules, and the witness/obstruction certificate schemas) as an immutable mathematical oracle, Layers 3 and 4 orchestrate two symmetrically coupled search hypergraphs: a Primal Frontier (
+T
+primal
+T 
+primal
+​
+ ) synthesizing constructive structures (
+∃
+M
+.
+Φ
+(
+M
+)
+∃M.Φ(M)) and a Dual Frontier (
+T
+dual
+T 
+dual
+​
+ ) certifying necessary obstructions and impossibility proofs (
+∀
+M
+.
+¬
+Φ
+(
+M
+)
+∀M.¬Φ(M)). Rather than treating infeasibility as a terminal fallback after constructive search exhausts its budget, both frontiers race concurrently from Cycle 0 and cross-pollinate continuously through a deterministic Cross-Track Exchange Protocol (ObstructionCut and CountermodelCut) so every certified intermediate result compresses or sharpens the opposite frontier.   
+
+Four load-bearing architectural commitments lock Layers 3 and 4 into long-horizon stability across 50–200 cycles while preserving the inherited 6-layer acyclic import DAG (tests/test_import_dag.py), BLAKE3 domain-separated commitment tags (0x01–0x07, 0x10–0x18, 0x20–0x2F), 8 epistemic gates (
+Φ
+lock
+…
+Φ
+nontrivial
+Φ 
+lock
+​
+ …Φ 
+nontrivial
+​
+ ), total finite-state Lyapunov execution limits ((b_pass, b_repair, b_exec) <= (2, 2, 2)), and worst-case USD pre-reservation under BudgetGovernor. First, a Discounted Top-Two Thompson Sampling + Cost-Aware PUCT-EIG Primal–Dual Scheduler dynamically allocates compute across constructive probes, obstruction probes, and zero-token reconnaissance via an online Bayesian infeasibility log-odds belief (
+L
+t
+imp
+L 
+t
+imp
+​
+ ) paired with an off-prompt Multi-Objective CVT-MAP-Elites archive (
+K
+=
+32
+K=32 niches across 5 domain-agnostic mathematical descriptors), preventing both premature abandonment on hard solvable problems and runaway thrashing on impossible ones. Second, a 9-Action Typed Probing Taxonomy replaces monolithic proof or object regeneration with bounded, cycle-local LocalProbeProposal JSON edits separated via Two-Stage AI decoding (Reasoning-tier mathematical prose projected by a Fast-tier 4-tier constrained JSON ladder). Third, a Deterministic Solver-Feedback Transducer and Epoch-Pinned Context Compiler (`Block A |   
+
+| Block B |
+| Block C, hard combined ceiling 9,950 tokens across Stage A and Stage B, rollover cadence $k = 5$ cycles) eliminate long-horizon context rot and achieve 80.3–81.7% modeled KV-cache prefix hit rates across 80–200 cycles without LLM self-summarization   
+. Fourth, an **Anti-Gaming, Logical-Non-Entailment-Gated Progress Functional ($\Delta\mathcal{P}_t$)** and **6-Mode Meta-Controller** credit only machine-checked advancement—enforcing zero credit for syntactic rewrites, Lean syntax retries, floating-point SDP artifacts, or trivial case splits—and separate certified impossibility (DEFINITIVE_INFEASIBILITY_CERTIFIED, exit code 2) from honest open-boundary termination (INCONCLUSIVE_OPEN_BOUNDARY`, exit code 5).   
+
+(Interface Alignment Caveat: Because the full external Part 1 report file was unreadable during synthesis, all Part 1 contract names, 3-tier trust tags, certificate union subtypes, 8 solver engine identifiers, BLAKE3 tag ranges, epistemic gates, and exit codes in this blueprint are anchored verbatim to the self-contained Part 1 specification and inherited -fax contracts provided in the project baseline. To eliminate schema fragility at integration time, Layer 3 and Layer 4 schemas reference internal Part 1 payload fields strictly via canonical BLAKE3 digests and typed summary projections.)   
+
+Part 1: 2024–2026 Frontier Literature Synthesis on Autonomous Math Exploration Loops
+Empirical evidence from 2024–2026 formal theorem proving, automated structure discovery, and verifier-guided agent benchmarks establishes four governing laws that directly shape Layers 3 and 4 of mathfax-agent. Across competition-level theorem proving (IMO 2024–2026, PutnamBench, ProofNet, FATE-H/X, arXivLean) and neuro-symbolic solver synthesis (DynaCertBench, PolyIneq-Real, SAIR, IGP-Bench, SMT-COMP), search topology, structured failure diagnosis, and verifier-feedback compression consistently outweigh raw backbone parameter scale.   
+
+
+1.1 Neuro-Symbolic Proving, Subgoal Decomposition, and Why Naive Tactic Search Collapses
+Naive tactic-by-tactic search collapses on deep formal proofs because of compounding probabilistic decay and localized repair blindness. An empirical study of 10,664 multi-step agent trajectories across nine models (1.2B to 671B parameters) by Mittal (Sep 2026 preprint) found that task success decays geometrically with dependent step count (selected by AIC in 28 of 36 model–task cells), pushing even frontier deployed systems toward zero within 16 sequential steps because a single early mistake invalidates every downstream step. In tactic-level Lean tree search, plain best-first search amplifies this decay by summing negative log-probabilities along proof depth, penalizing deep trajectories whose intermediate states look locally unpromising (BFS-Prover, Xin et al., Feb 2025). Although BFS-Prover mitigated depth bias with length normalization (
+α
+=
+0.5
+α=0.5) and DPO on Lean compiler error logs to reach 72.95% on MiniF2F-test without a learned critic, lifting step-level proving to 95.08% on MiniF2F-test and 41.4% on ProofNet-test in BFS-Prover-V2 (Sep 2025) required coupling step-level provers to a general-purpose Planner that decomposes theorems into intermediate subgoals, caches solved subgoals across agents, and replans dynamically upon subgoal failure.   
+
+Subgoal decomposition alone still hits a structural ceiling whenever repair remains confined to the failing leaf. DeepSeek-Prover-V2 (Ren et al., Apr 2025) used DeepSeek-V3 to emit informal-to-formal have-sketches with sorry holes discharged recursively by a 7B prover, reaching 88.9% on MiniF2F-test and solving 47/658 (49/658 overall abstract total) on PutnamBench; Goedel-Prover-V2-32B (Lin et al., Aug 2025) added 2-round verifier-guided self-correction to hit 90.4% on MiniF2F and 86/658 on PutnamBench; and Hilbert (Varambally et al., ICLR 2026) recursively split failed subgoals between a formal prover and an informal reasoner to achieve 99.2% on MiniF2F and 70.0% (462/660) on PutnamBench. Yet purely local decomposition loops waste compute patching leaves when the flaw sits in a false intermediate conjecture higher in the proof tree. Three 2026 architectures broke through this barrier by governing the global proof dependency graph: Goedel-Architect (Chung et al., Jun 2026) maintains an acyclic Lean blueprint DAG refined over up to 16 global passes, requires provers to classify failures into STATEMENT WRONG versus PROOF TOO HARD, and runs parallel negation proving on every intermediate lemma—catching false sub-lemmas on 292 of 672 PutnamBench problems (1–4 negated nodes per problem) while reaching 75.6% pass@1 (508/672 at ~$0.44/problem) and 88.8% pass@4+NL (597/672 at ~$1.65/solved problem using open-weight DeepSeek-V4-Flash). Similarly, Maestro (Oct 2026) separates four worker roles (Provers, Local lemma planners, Free-form explorers, Implementers) reporting structured diagnoses to a global Coordinator that retracts flawed subtrees while keeping already-proved lemmas, restates false lemmas, or pivots whole plans—achieving 669/672 (99.6%) on PutnamBench, 59/60 on Lean-IMO-Bench, 6/6 on IMO 2026, and 34/48 on June 2026 arXivLean versus 19/48 for the native Claude Opus 5 agent. Completing this shift, ProofEvolve (Ye, Aug 2026) evolves partial AND–OR proof DAGs inside a MAP-Elites behaviorally indexed archive ranked by kernel-verified closure 
+ρ
+ρ, enabling within-problem sub-DAG crossover and lifting average solve rates across PutnamBench, IMO-LeanProofBench, and CombiBench to 57.8% versus 50.5% for LEAP and 45.9% for Hilbert.   
+
+Heavyweight frontier systems and recent counter-evidence add two crucial boundary conditions. AlphaProof (Hubert et al., Nature, Nov 2025/Mar 2026; IMO 2024 P1, P2, P6) formalized AND–OR product-node MCTS backing up the hardest unsolved child on AND-nodes, yet relied on Test-Time Reinforcement Learning (up to three days wall-clock on hard IMO problems; an independent technical synthesis estimates 50–500 TPU-days per hard theorem). Aristotle (Harmonic, Oct 2025; 5/6 IMO 2025) generalized tree search into Monte Carlo Graph Search (MCGS) merging identical proof states into a hypergraph with goal-negation transitions and an external geometry solver (Yuclid). Seed-Prover 1.0 (Jul 2025; 5/6 IMO 2025, 99.6% MiniF2F, 331/657 PutnamBench Medium) and Seed-Prover 1.5 (Dec 2025; 88% PutnamBench, 80% FATE-H, 33% FATE-X, 11/12 Putnam 2025 in 9 hours) proved the power of incremental lemma caching (storing compiled lemmas as compact axiom headers in the LooKeng REPL), explicit conjecture proposing, cheap natural-language sketch disproof filtering, and integrated Python numerical execution. Kimina-Prover (Apr/Jul 2025; 92.2% MiniF2F with TTRL) likewise used a Negation Proving Process to purge contradictory lemmas, while Gauss (Math Inc., Sep 2025; ~25,000 lines and 1,100+ declarations for the strong Prime Number Theorem in 3 weeks) and DreamProver (Apr 2026; wake–sleep lemma abstraction reducing proof length by 50% and tokens by 48%) showed that evolving reusable dependency graphs—not static LaTeX blueprints, which Prove2Me/2026 formalization audits identify as a bottleneck—scales to research math. Crucially, however, h1 (Sep 2026 preprint) demonstrated that a minimal unencumbered Lean harness on DeepSeek-V4-Flash matched Goedel-Architect on PutnamBench (598 vs. 597 solves at ~$1.08 vs. ~$1.47/problem), warning against forcing rigid upfront decomposition when direct solver/prover discharge suffices. Finally, BrokenMath (Petrov, Dekoninck, & Vechev, Oct 2025/2026) proved that even GPT-5 displays 29% sycophancy (95% CI 25.1%–33.2%) on plausible false theorems, rising with problem difficulty—meaning the LLM must never be trusted alone to decide solvability without adversarial countermodel and obstruction verification.   
+
+System (2025–2026)	Core Search Mechanism	Key Empirical Law Imported into mathfax-agent	Primary Limitation Addressed
+AlphaProof (Nature 2025/26)
+
+AND–OR product-node MCTS + TTRL	Back up hardest unsolved child at AND-nodes; freeze proved children permanently	Massive TTRL compute (days/TPU-pods) infeasible under local USD caps
+Aristotle (Oct 2025)
+
+MCGS hypergraph + negation + Yuclid	Merge identical states into a DAG; attach goal-negation transitions	Specialized geometry sidecar only; lacks general SAT/CAS/SOS portfolio
+Seed-Prover 1.0 / 1.5 (2025)
+
+Lemma pool + incremental caching + Python tool	Cache compiled lemmas as compact header signatures; pair conjecture proposing with code recon	Heavy mode generates 5,000 conjectures over days without solver cuts
+DeepSeek-Prover-V2 / Goedel-Prover-V2 (2025)
+
+Recursive have-sketching + 2-round repair	Pair Reasoning decomposer with cheap Fast subgoal solver; cap local repair rounds	Stalls when high-level sketch embeds a false intermediate lemma
+Goedel-Architect (Jun 2026)
+
+Blueprint DAG refinement + parallel negation	Explicit STATEMENT WRONG vs. PROOF TOO HARD diagnosis; 292/672 Putnam disproofs	Pure Lean proving; lacks external algebraic/combinatorial/SDP solvers
+Maestro (Oct 2026)
+
+Global Coordinator + 4 worker roles	Global retract-with-preservation, restate, split, and pivot beat local-only repair	Relies on open-ended workspace transcripts rather than KV-pinned blocks
+ProofEvolve (Aug 2026)
+
+MAP-Elites over partial AND–OR proof DAGs	Retain diverse partial proofs by behavioral niche; rank by verified closure 
+ρ
+ρ	Lacks a coupled Dual obstruction track for provably infeasible queries
+Fix, Not Just Resample (Oct 2026)
+
+Bounded compiler repair (
+R
+∈
+{
+0
+,
+1
+,
+2
+}
+R∈{0,1,2})	First repair (
+R
+=
+1
+R=1) captures 84–96% of all repair gain; deeper loops waste budget	Validates strict b_repair <= 2 quarantine for Lean syntax/type friction
+  
+1.2 LLM-Guided Model Construction, Counterexample Search, and Certificate Synthesis
+Universal mathematics requires equal competence in constructive model synthesis (
+∃
+M
+.
+Φ
+(
+M
+)
+∃M.Φ(M)) and algebraic or logical refutation (
+∀
+M
+.
+¬
+Φ
+(
+M
+)
+∀M.¬Φ(M)). On the constructive side, AlphaEvolve (Georgiev, Gómez-Serrano, Tao, & Wagner, Nov 2025 / PNAS 2026) applied evolutionary LLM code search across 67 open problems in analysis, combinatorics, geometry, and number theory—rediscovering best-known constructions in most cases and improving several (building on DeepMind's earlier >50-problem report summarized at ~75% matched and ~20% improved, including a 48-multiplication 
+4
+×
+4
+4×4 complex matrix algorithm, nine classical Ramsey lower bounds, and 
+ω
+<
+2.371177
+ω<2.371177). Two operational laws emerged: evolving search/construction algorithms outperforms mutating raw coordinates, and inspecting optimal small-
+n
+n witnesses enables lifting to general-
+n
+n symbolic formulas verified in Lean—yet evolutionary search stalls whenever the verifier returns flat binary pass/fail without a smooth residual gradient. PatternBoost / Axplorer (Charton et al., 2024; Oct 2026 combinatorial geometry study) confirmed this exact plateau, discovering a verified 
+20
+/
+13
+≈
+1.54
+20/13≈1.54 unit-square stabbing gap yet requiring explicit recursive dimension-lifting (
+f
+(
+r
++
+3
+)
+≤
+6
+⋅
+2
+r
++
+3
+f
+(
+r
+)
+f(r+3)≤6⋅2 
+r
+ +3f(r) in a Jul 2026 follow-up) or structured templates to surpass fixed-size ceilings.   
+
+On the dual proof-and-counterexample frontier, Rózsa (Oct 2026) interleaved equational proof search with finite and infinite countermodel search across a fixed 8-step schedule, solving 199/200 (99.5%) of the SAIR equational challenge in 47 minutes 43 seconds (and 197/200 long-chain true implications per secondary summary), exporting kernel-checked Lean certificates for both sides. Yet Rózsa's boundary evaluation exposed why fixed non-LLM schedules fail on open-ended domains: on 821 finite/general boundary pairs requiring infinite countermodels, solve rate collapsed to 17.9% (147/821) because static schedules cannot synthesize novel infinite algebraic structures. Complementarily, Lean Disprove (Ondras & Freer, ICML 2026 AI4Math Workshop) established a 6-phase /disprove loop over 7 canonical goal shapes that uses untrusted external solvers (Z3, finite enumerators, scripts) to propose witnesses, lifts them into Lean negation terms via an atom-tactic cascade (decide, norm_num, omega, simp, rfl), and licenses REFUTED strictly after lake env lean verifies the term under standard axioms (propext, Classical.choice, Quot.sound, excluding Lean.ofReduceBool by default)—certifying 15/15 false targets (vs. 10/15 bare decide) with zero false refutations on the true control. A companion NeurIPS 2026 workshop study (Beyond the Compile Check) underscored why explicit countermodel hunting is indispensable: across 120 LLM Lean proofs rejected by compilation, standard Lean automation refuted 0/120, whereas explicit small countermodel search (including Z3 finite models) proved 31/120 were actually false statements.   
+
+Three 2026 neuro-symbolic certificate systems directly specify mathfax-agent's solver-guided probing actions. AquaForte (AAAI 2026) broke the syntactic E-matching barrier in quantified SMT (UFNIRA/UFLRA): whereas raising solver timeout 50× from 24 s to 1,200 s lifted standalone Z3 v4.15 by only +0.7% (436 
+→
+→ 439/1,481) and cvc5 v1.2.1 by 0.0% (226 
+→
+→ 226/1,481), decomposing constraints into connected components and prompting an LLM to synthesize explicit witness functions and E-matching triggers raised AF+Z3 to 785/1,481 (virtual-best 897, +105.7%) and AF+CVC5 to 641/1,481 (virtual-best 763, +237.6%), with iterative feedback adding +15.5–17.6% over iterations 1–10 before diminishing returns at iterations 5–7. LLM2Cert (Oct 2026) coupled fast finite-state screening with per-obligation SMT/Lean verification routing and structured Lean proof repair (fixing 21/26 failing obligations), certifying 81/105 (77.1%) unrelaxed DynaCertBench dynamical systems versus 63/105 one-shot (+17.1 pp), 57/105 SMT-only, and 60/105 Lean-only—while demonstrating two vital control laws: dReal 
+δ
+δ-sat is strictly inconclusive, and feeding counterexamples from a weak SMT-only backend actually degraded performance below one-shot generation (57 vs. 63). Finally, NSPI (Zuo et al., ICML 2026) and INEQAGENT (Oct 2026) proved the "LLM Conjecture 
+→
+→ Numerical/Symbolic Refinement 
+→
+→ Exact Rational Recovery 
+→
+→ Lean Kernel Verification" pattern for polynomial inequalities: NSPI scaled to 10 variables via Newton refinement and rational recovery (highlighting that on 102 PolyIneq-Real problems, 27 lacked plain polynomial SOS certificates and ~31 failed from missing/redundant LLM monomials), while INEQAGENT paired lemma-level MCTS with sequential Putinar SOS recovery (incorporating exact rational nullspace facial projection 
+G
+b
+Q
+=
+P
+b
+S
+b
+Q
+P
+b
+⊤
+G 
+b
+Q
+​
+ =P 
+b
+​
+ S 
+b
+Q
+​
+ P 
+b
+⊤
+​
+  and Gauss–Newton correction), Bernstein box subdivision, and DiffSub to solve 175/186 (94.09%) across four inequality benchmarks with DeepSeek-V4-Flash.   
+
+1.3 Primal–Dual Resource Allocation, Portfolio Scheduling, and Knowing When to Stop
+Allocating finite USD and CPU compute between two mutually exclusive, uncertain outcomes—constructive existence (Primal) versus global impossibility (Dual)—is a non-stationary best-track identification problem under strict budget ceilings. In IGP-Bench (Zhang et al., 2026), evaluating 90 single-agent runs across 9 frontier models (Claude Opus 5, GPT-6, DeepSeek V4 Pro, etc.) on five Mathieu group realization tasks (
+M
+11
+M 
+11
+​
+ –
+M
+24
+M 
+24
+​
+ ) revealed that constructive capability (
+C
+C) and knowing-when-to-stop efficiency (
+K
+r
+K 
+r
+​
+ ) are practically uncorrelated (Spearman 
+ρ
+(
+C
+,
+K
+r
+)
+=
++
+0.01
+ρ(C,K 
+r
+​
+ )=+0.01): strong models persistently thrashed on obstructed routes, burning massive token and CPU budgets. Their multi-agent architecture GALOIS resolved all five Mathieu groups (including 
+M
+23
+M 
+23
+​
+  and 
+M
+24
+M 
+24
+​
+ , which zero single agents solved) in 10–126 minutes by running a parallel Route-Rejection Agent enforcing one strict stopping law: permanently reject a route only upon an exact obstruction proof; defer when resource limits trigger.   
+
+Bandit and compute-allocation theory resolves how to split cycles dynamically without starving the true track on deceptive problems. Standard Thompson Sampling optimizes cumulative regret and rapidly concentrates on whichever arm scores first—a fatal flaw when small-
+n
+n instances are UNSAT on a solvable problem or relaxed instances look feasible on an infeasible one. Top-Two Thompson Sampling (TTTS) (Russo 2020; contextual/Pareto extensions 2025–2026) splits probability mass between the posterior leader and the strongest challenger to optimize identification sample complexity, while Information-Directed Sampling (IDS) (Russo & Van Roy 2018; amortized simulator-based IDS by Kobiela & Gutmann, Oct 2026) explicitly minimizes 
+Ψ
+(
+a
+)
+=
+R
+now
+(
+a
+)
+2
+/
+EIG
+⁡
+(
+a
+)
+Ψ(a)=R 
+now
+​
+ (a) 
+2
+ /EIG(a), selecting high-information diagnostic probes even when immediate reward is low. On multi-tier solver routing, BudgetPV (Nov 2026) demonstrated that cost-aware allocation across unresolved subgoals and heterogeneous-cost solvers cuts LLM generation compute by up to 63–73% at moderate solve targets (e.g., 845 vs. 3,163 units on 50% PutnamBench 1-solver; 439 vs. 1,188 on 50% PutnamBench 3-solver; 1,218 vs. 3,322 on 70% ProofNet 3-solver) and 3–55% even at 90% saturation. Likewise, CodeEvolve (EMNLP Findings 2026) and LEVI (May 2026) confirmed that pairing CVT-MAP-Elites with role-aware model routing matches or surpasses monolithic frontier models at roughly an order-of-magnitude lower dollar cost.   
+
+1.4 Context Engineering and Optimal Tier Division of Labor Over Long Horizons
+Sustaining reasoning fidelity across 50–200 cycles requires defeating four empirical context-degradation mechanisms. First, context rot and near-miss distractor poisoning erode performance far below nominal window caps: a July 2025 vendor report by Chroma Research (non-peer-reviewed, 18 models) found monotonic accuracy drops with length and severe degradation from just 1–4 topically similar distractors, corroborated by peer-reviewed benchmarks (NoLiMa, ICML 2025: 11 of 13 models claiming 128K+ windows fell below 50% of short-context accuracy by 32K tokens once lexical overlap was stripped; Du et al., EMNLP Findings 2025: 13.9–85% accuracy drops with input length even with distractors masked). Prior failed algebraic constructions and broken Lean proofs are maximally similar near-miss distractors. Second, monolithic LLM self-summarization collapses state: ACE (Zhang et al., ICLR 2026) documented a single LLM summary rewrite collapsing an 18,282-token playbook (66.7% accuracy) to 122 tokens (57.1%), proving that state compaction must be deterministic, non-LLM incremental delta rendering (+10.6% benchmark gain, 86.9% latency cut, 75.1% cost cut).   
+
+Third, minimal conflict certificates and reasoning-aware premise retrieval replace raw logs and blind library guessing. Raw solver output triggers a 64.5% LLM self-correction blind spot (ORLoopBench / OptiRepair, Jan–Feb 2026), whereas injecting minimal Irreducible Infeasible Subsystems (IIS) or Minimal Unsatisfiable Subsets (MUS / MCS in VERGE, EMNLP 2026) lifts repair rates above 86–95%. For Mathlib retrieval across 250,000+ declarations, LeanSearch v2 (NeurIPS 2026) lifted downstream Lean proof success from 4% (no retrieval) to 20% (vs. 16% next-best retriever, 46.1% premise-group recall@10 on MathlibMPR), while LeanExplore (Asher, Jun 2025) demonstrated fast local hybrid retrieval combining semantic embeddings, BM25+, and dependency-graph PageRank. Fourth, strict tier division of labor keeps USD spend low without losing rigor: Tier 0 ($0.00 deterministic workers) executes Pantograph / Kimina Lean Server (0.75 s median latency) / AXLE-style isolated verification (1.05 s median latency, 10× faster than SafeVerify and 99× faster than Comparator), Lean 4 grind (congruence closure, E-matching, cutsat, Gröbner commutative rings), bv_decide, querysmt, Vampire-Hammer (solving 21,158 Mathlib theorems missed by competing hammers in 10 s), LeanPolish / Lean Refactor (>70% proof compression), Rung-0 pre-filtering, and small-domain/modular sweeps; Tier 1 (Fast LLM) handles schema-locked Stage-B JSON projection, bounded syntax repair (b_repair <= 2, capturing 84–96% of fix value), and routine subgoal lemmas; and Tier 2 (Reasoning LLM) is reserved strictly for high-leverage mathematical insight—lifting patterns across 
+n
+n, conjecturing obstructions or SOS bases, synthesizing quantified witness functions, and pivoting paradigms.   
+
+Part 2: The Competing Primal–Dual Search Architecture (governance/primal_dual_engine.py)
+Replacing metafax-agent's Forward/Reverse fabrication trees, Layer 3 maintains a crash-resumable Coupled Primal–Dual Search Hypergraph 
+G
+=
+(
+T
+primal
+,
+T
+dual
+,
+E
+cut
+,
+A
+QD
+,
+L
+obs
+,
+L
+lem
+)
+G=(T 
+primal
+​
+ ,T 
+dual
+​
+ ,E 
+cut
+​
+ ,A 
+QD
+​
+ ,L 
+obs
+​
+ ,L 
+lem
+​
+ ) persisted atomically in SQLite WAL after every state transition and indexed by canonical RFC 8785 JCS + BLAKE3 state digests.   
+
+
+2.1 Dual-Track State Representation
+Both frontiers operate as AND–OR Hypergraphs combining AlphaProof's product nodes, Aristotle's state-merging hypergraph, and Maestro's global workspace DAG so canonicalized structures and equivalent Lean goals merge rather than re-expanding identical subproblems.   
+
+Inside the Primal Frontier (
+T
+primal
+T 
+primal
+​
+ ), OR-nodes (OR_STRATEGY) index alternative constructive approaches: explicit small-
+n
+n finite models (
+n
+=
+1
+,
+2
+,
+…
+n=1,2,…), relaxed or near-miss structures annotated with a deterministic normalized residual violation vector 
+r
+(
+M
+)
+∈
+[
+0
+,
+1
+]
+m
+r(M)∈[0,1] 
+m
+  (fraction of violated clauses, slack deficit, or failing equational instances), parameterized infinite families 
+M
+(
+n
+)
+M(n) or explicit witness functions 
+f
+(
+x
+)
+f(x), and partial Lean 4 constructive def skeletons. Each OR-node fans out into child AND-nodes (AND_OBLIGATION_SET) that decompose verifying 
+M
+⊨
+Φ
+M⊨Φ into its conjunctive proof obligations 
+O
+1
+∧
+O
+2
+∧
+⋯
+∧
+O
+q
+O 
+1
+​
+ ∧O 
+2
+​
+ ∧⋯∧O 
+q
+​
+  (matching LLM2Cert's obligation graph). A Primal AND-node closes if and only if every obligation clears TIER_1_LEAN_KERNEL or an accepted TIER_2_INDEPENDENT_PROOF_CHECKER certificate; conversely, a verified counterexample to any single child obligation immediately marks the entire AND-node FALSIFIED without spending compute on sibling obligations.   
+
+Symmetrically, inside the Dual Frontier (
+T
+dual
+T 
+dual
+​
+ ), OR-nodes (OR_STRATEGY) index competing impossibility strategies: bounded hierarchy relaxations (Putinar/Lasserre SOS degree 
+d
+=
+2
+,
+4
+,
+6
+,
+…
+d=2,4,6,…; Gröbner/Nullstellensatz degree 
+d
+d; SAT/bounded-carrier 
+n
+≤
+N
+n≤N), conjectured structural invariants or homomorphisms 
+φ
+:
+M
+→
+H
+φ:M→H into a known impossible target 
+H
+H, forbidden substructures, parity or modular congruences, and Lean 4 contradiction skeletons (intro ⟨M, hM⟩; ...). Child AND-nodes (AND_OBLIGATION_SET) decompose proving either a PartialObstructionLemma (
+∀
+M
+.
+Φ
+(
+M
+)
+⟹
+Q
+(
+M
+)
+∀M.Φ(M)⟹Q(M)) or a Global Refutation (
+∀
+M
+.
+Φ
+(
+M
+)
+⟹
+⊥
+∀M.Φ(M)⟹⊥) into independently checkable sub-lemmas. Following AlphaProof, AND-node value backup propagates the hardest unsolved child; following Goedel-Architect, every newly conjectured Dual sub-lemma 
+Q
+Q registers a parallel falsification target (
+∃
+M
+.
+Φ
+(
+M
+)
+∧
+¬
+Q
+(
+M
+)
+∃M.Φ(M)∧¬Q(M)) so concrete countermodels prune invalid Dual branches immediately.   
+
+2.2 Cross-Track Exchange Protocol
+Independent parallel portfolios (such as fixed Rózsa schedules) merely race two blind searches; mathfax-agent's compounding speedup comes from mechanically exchanging certified intermediate facts across two bidirectional cut channels in governance/primal_dual_engine.py.   
+
+Channel 1 — Dual-to-Primal Pruning (ObstructionCut): Whenever the Dual track certifies a PartialObstructionLemma 
+L
+:
+∀
+M
+.
+Φ
+(
+M
+)
+⟹
+Q
+(
+M
+)
+L:∀M.Φ(M)⟹Q(M) backed by TIER_1_LEAN_KERNEL or TIER_2_INDEPENDENT_PROOF_CHECKER (never TIER_3_UNVERIFIED_HEURISTIC), the engine fires an atomic ObstructionCut compiling 
+Q
+(
+M
+)
+Q(M) simultaneously into three enforcement surfaces:   
+
+Hard Solver-Worker Constraint Injection: Deterministic translators inject 
+Q
+(
+M
+)
+Q(M) as a hard assertion into every compatible Layer 1 Primal worker prior to the next Primal call—symmetry-breaking clauses, modular congruences (e.g., 
+x
+≡
+0
+(
+m
+o
+d
+3
+)
+x≡0(mod3)), carrier lower bounds (
+n
+≥
+N
+min
+⁡
+n≥N 
+min
+​
+ ), or forbidden-subgraph clauses for SAT/CP; (assert <Q_smt>) lemmas for cvc5/Z3; and polynomial ideal generators, valid cutting planes, or facial-reduction projections (
+G
+=
+P
+S
+P
+⊤
+G=PSP 
+⊤
+  removing zero-eigenvector directions per Sieve-SDP and Primal FRA) for FLINT, SCIP, and CSDP/Clarabel.   
+
+Rung-0 Negative-Constraint Pre-Filter Predicate: 
+Q
+(
+M
+)
+Q(M) is canonicalized via RFC 8785 JCS into a Minimal Exclusion Predicate (MEP) 
+¬
+Q
+canon
+¬Q 
+canon
+​
+  sealed inside cross_track_cuts (NEGATIVE_CONSTRAINT_ONLY). Every Stage B LocalProbeProposal is screened against 100% of sealed MEPs in <1 ms at $0.00 solver cost; any violating candidate rejects instantaneously with 
+Δ
+P
+t
+=
+0.0
+ΔP 
+t
+​
+ =0.0 and increments the repetition-collapse counter.   
+
+Epoch-Pinned Block B World-Model Update: High-leverage ObstructionCuts achieving a domain compression ratio 
+≥
+10
+×
+≥10× trigger an immediate forced Epoch Rollover and zero-token Primal solver re-sweep, surfacing the necessary condition in Block B so Stage A Reasoning searches exclusively inside the surviving manifold.
+
+Channel 2 — Primal-to-Dual Falsification (CountermodelCut): Whenever the Primal track exhibits either a certified witness 
+M
+rel
+M 
+rel
+​
+  to a relaxed formulation 
+Φ
+rel
+Φ 
+rel
+​
+  or a concrete verified counterexample 
+M
+c
+M 
+c
+​
+  satisfying 
+Φ
+sub
+(
+M
+c
+)
+∧
+¬
+Q
+(
+M
+c
+)
+Φ 
+sub
+​
+ (M 
+c
+​
+ )∧¬Q(M 
+c
+​
+ ) for an unproven Dual conjecture 
+Q
+Q (discovered organically or via Goedel-Architect/Lean Disprove parallel negation), the engine fires an atomic CountermodelCut:   
+
+Retract-with-Preservation Pruning: Every Dual AND-node depending on 
+Q
+Q is marked FALSIFIED and pruned from the active Dual frontier while preserving all sibling already-certified lemmas (implementing Maestro's global workspace revision discipline).   
+
+Sharpness-Forcing Feedback into Block C: The minimal violating witness 
+M
+c
+M 
+c
+​
+  is serialized into Block C under causal scope CONJECTURE_FALSIFIED_BY_COUNTERMODEL, compelling the next Dual Stage-A turn to either sharpen 
+Q
+↦
+Q
+′
+Q↦Q 
+′
+  (adding the missing hypothesis or lifting relaxation order to exclude 
+M
+c
+M 
+c
+​
+ ) or pivot to an orthogonal obstruction family.
+
+Immediate Bayesian Belief Reversal: Any CountermodelCut refuting a conjectured global impossibility lemma directly decrements 
+L
+t
+imp
+L 
+t
+imp
+​
+ , shifting future cycles rapidly back toward Primal exploitation if Dual refutation routes collapse.
+
+2.3 Dynamic Primal–Dual Bandit Scheduler
+Architectural Trade-Off & Commitment: Three candidate allocation rules were evaluated: (1) a Static Interleaving Schedule (Rózsa-style, rejected because it wastes ~50% of USD budget on the wrong track on asymmetric instances), (2) Plain Thompson Sampling or UCB (rejected because early posterior concentration starves recovery on deceptive problems such as small-
+n
+n UNSAT traps), and (3) Discounted Top-Two Thompson Sampling (TTTS) with Bounded Infeasibility Log-Odds Tilt + Cost-Aware PUCT-EIG Node Selection + Off-Prompt MOME CVT-MAP-Elites (committed). This architecture combines TTTS best-track identification, IDS/BED-LLM information-gain prioritization, BudgetPV cost normalization, and IGP-Bench anti-thrashing safeguards.   
+
+Step 1: Online Bayesian Infeasibility Log-Odds
+The controller tracks a clipped log-odds belief 
+L
+t
+imp
+∈
+[
+−
+6.0
+,
++
+6.0
+]
+L 
+t
+imp
+​
+ ∈[−6.0,+6.0] over 
+H
+imp
+=
+{
+Solvable
+,
+Infeasible
+}
+H 
+imp
+​
+ ={Solvable,Infeasible}, yielding posterior infeasibility probability 
+p
+t
+imp
+=
+σ
+(
+L
+t
+imp
+)
+=
+(
+1
++
+e
+−
+L
+t
+imp
+)
+−
+1
+p 
+t
+imp
+​
+ =σ(L 
+t
+imp
+​
+ )=(1+e 
+−L 
+t
+imp
+​
+ 
+ ) 
+−1
+  and binary Shannon entropy 
+H
+(
+p
+t
+imp
+)
+=
+−
+p
+t
+imp
+log
+⁡
+2
+p
+t
+imp
+−
+(
+1
+−
+p
+t
+imp
+)
+log
+⁡
+2
+(
+1
+−
+p
+t
+imp
+)
+∈
+[
+0
+,
+1
+]
+H(p 
+t
+imp
+​
+ )=−p 
+t
+imp
+​
+ log 
+2
+​
+ p 
+t
+imp
+​
+ −(1−p 
+t
+imp
+​
+ )log 
+2
+​
+ (1−p 
+t
+imp
+​
+ )∈[0,1]. After each verified oracle event 
+e
+t
+e 
+t
+​
+ :
+
+L
+t
++
+1
+imp
+=
+clip
+⁡
+(
+L
+t
+imp
++
+Δ
+L
+(
+e
+t
+)
+,
+−
+6.0
+,
++
+6.0
+)
+L 
+t+1
+imp
+​
+ =clip(L 
+t
+imp
+​
+ +ΔL(e 
+t
+​
+ ),−6.0,+6.0)
+Verified Oracle Event e 
+t
+​
+ 	Log-Odds Shift ΔL(e 
+t
+​
+ )	Epistemic Interpretation
+Cycle-0 Recon: finite models found across ≥2 small domains (n≤6)	−2.00	Strong constructive existence signal; tilt toward family lifting
+Cycle-0 Recon: all bounded small domains (n≤6) UNSAT or modular F 
+p
+​
+  UNSAT	+1.40 to +1.80	Strong obstruction signal (bounded so deceptive n≥4 traps remain recoverable)
+Primal certified finite-n extension or strict best-residual drop	−0.70 to −1.10	Active constructive convergence
+Primal probe fails across bounded domain or relaxation rung (valid solver rejection)	+0.15 to +0.55	Accumulating impossibility evidence (scaled by excluded domain fraction)
+Dual certifies a strictly novel PartialObstructionLemma	+0.25 to +0.80	Tightening obstruction wall (lower increment when merely narrowing Primal)
+Primal fires CountermodelCut refuting a Dual impossibility conjecture Q	−0.50 to −0.65	Direct falsification of Dual branch; breaks small-n traps
+Formulation friction (b_repair) or INCONCLUSIVE_UNVERIFIED (Duhem–Quine)	0.00	Zero belief shift; solver noise never biases track scheduling
+Step 2: Macro-Track Dispatch via Discounted TTTS with Bounded Prior Tilt
+To adapt across non-stationary discovery phases (for example, Primal stalling until Dual supplies 2–3 ObstructionCuts that unlock Primal synthesis), the scheduler maintains discounted Beta posteriors 
+(
+α
+k
+,
+β
+k
+)
+(α 
+k
+​
+ ,β 
+k
+​
+ ) for track 
+k
+∈
+{
+PRIMAL
+,
+DUAL
+}
+k∈{PRIMAL,DUAL} initialized at 
+Beta
+⁡
+(
+1.5
+,
+1.5
+)
+Beta(1.5,1.5) with forgetting factor 
+λ
+forget
+=
+0.90
+λ 
+forget
+​
+ =0.90 per cycle:
+
+α
+k
+←
+1
++
+λ
+forget
+(
+α
+k
+−
+1
+)
++
+I
+[
+k
+t
+=
+k
+]
+⋅
+r
+~
+t
+,
+β
+k
+←
+1
++
+λ
+forget
+(
+β
+k
+−
+1
+)
++
+I
+[
+k
+t
+=
+k
+]
+⋅
+(
+1
+−
+r
+~
+t
+)
+α 
+k
+​
+ ←1+λ 
+forget
+​
+ (α 
+k
+​
+ −1)+I[k 
+t
+​
+ =k]⋅ 
+r
+~
+  
+t
+​
+ ,β 
+k
+​
+ ←1+λ 
+forget
+​
+ (β 
+k
+​
+ −1)+I[k 
+t
+​
+ =k]⋅(1− 
+r
+~
+  
+t
+​
+ )
+where 
+r
+~
+t
+=
+min
+⁡
+(
+1.0
+,
+Δ
+P
+t
+/
+0.08
+)
+∈
+[
+0
+,
+1
+]
+r
+~
+  
+t
+​
+ =min(1.0,ΔP 
+t
+​
+ /0.08)∈[0,1] normalizes verified cycle epistemic progress. On each cycle 
+t
+≥
+1
+t≥1, the controller executes five deterministic steps:
+
+Zero-Token Short-Circuit: If cycle == 0, an exact closure sits ready for verification, or a fresh ObstructionCut compressed the active Primal space by ≥10×, dispatch a $0.00 zero-token worker sweep before invoking any LLM.   
+
+Bounded Prior-Tilted Sampling: Draw 
+θ
+P
+∼
+Beta
+⁡
+(
+α
+P
+,
+β
+P
+)
+θ 
+P
+​
+ ∼Beta(α 
+P
+​
+ ,β 
+P
+​
+ ) and 
+θ
+D
+∼
+Beta
+⁡
+(
+α
+D
+,
+β
+D
+)
+θ 
+D
+​
+ ∼Beta(α 
+D
+​
+ ,β 
+D
+​
+ ), apply bounded prior weights 
+w
+P
+=
+0.90
+−
+0.65
+p
+t
+imp
+w 
+P
+​
+ =0.90−0.65p 
+t
+imp
+​
+  and 
+w
+D
+=
+0.25
++
+0.65
+p
+t
+imp
+w 
+D
+​
+ =0.25+0.65p 
+t
+imp
+​
+  (clamped inside 
+[
+0.25
+,
+0.90
+]
+[0.25,0.90] so neither track can permanently starve), and select leader 
+k
+⋆
+=
+arg
+⁡
+max
+⁡
+k
+(
+θ
+k
+w
+k
+)
+k 
+⋆
+ =argmax 
+k
+​
+ (θ 
+k
+​
+ w 
+k
+​
+ ).
+
+Entropy-Modulated Top-Two Split: Dispatch leader 
+k
+⋆
+k 
+⋆
+  with probability 
+γ
+t
+=
+0.82
+−
+0.27
+H
+(
+p
+t
+imp
+)
+γ 
+t
+​
+ =0.82−0.27H(p 
+t
+imp
+​
+ ) (0.55 under maximal uncertainty 
+p
+t
+imp
+=
+0.50
+p 
+t
+imp
+​
+ =0.50, rising to 0.82 under high confidence) and challenger 
+1
+−
+k
+⋆
+1−k 
+⋆
+  with probability 
+1
+−
+γ
+t
+1−γ 
+t
+​
+ .
+
+Hard Impossibility Escalation Guard: If Primal suffers ≥5 consecutive non-progressing solver rejections across distinct bounded domains or relaxation rungs and 
+p
+t
+imp
+>
+0.80
+p 
+t
+imp
+​
+ >0.80, override TTTS to force DUAL (OBSTRUCTION_CONJECTURE_PROBE or EXHAUSTIVE_INFEASIBILITY_CERT) until Dual closes impossibility, emits a new ObstructionCut, or uncovers a countermodel lowering 
+p
+t
+imp
+p 
+t
+imp
+​
+ .
+
+Reproducible Seeding: Seed the scheduler PRNG deterministically from `BLAKE3(INIT_LOCK_digest |
+
+| cycle_index)` so crash-resumed runs reproduce bit-identical dispatch trajectories.
+
+In a synthetic 6-regime Monte Carlo stress test (40 cycles, 200 seeded trials per regime) modeling this exact update rule, allocation shifted cleanly without starving recovery paths across solvable, infeasible, deceptive, and open-boundary regimes.   
+
+
+Step 3: Within-Track Node Selection via Cost-Aware Epistemic-PUCT-EIG
+Once macro-track 
+k
+∈
+{
+PRIMAL
+,
+DUAL
+}
+k∈{PRIMAL,DUAL} is selected, the scheduler scores every legal frontier action 
+a
+=
+(
+v
+,
+action_type
+)
+a=(v,action_type) within track 
+k
+k by maximizing the deterministic Cost-Aware Epistemic-PUCT-EIG Utility (unifying AlphaProof PUCT, BudgetPV cost scaling, BED-LLM EIG, and metafax-agent's CVT-MAP-Elites novelty bonus):   
+
+U
+(
+a
+)
+=
+Q
+^
+(
+a
+)
++
+c
+puct
+⋅
+P
+EIG
+(
+a
+)
+C
+est
+(
+a
+)
+η
+⋅
+N
+parent
+(
+a
+)
++
+1
+1
++
+N
+(
+a
+)
++
+β
+cut
+I
+cut
+(
+a
+)
+ρ
+comp
+(
+a
+)
++
+β
+qd
+N
+QD
+(
+a
+)
+U(a)= 
+Q
+^
+​
+ (a)+c 
+puct
+​
+ ⋅ 
+C 
+est
+​
+ (a) 
+η
+ 
+P 
+EIG
+​
+ (a)
+​
+ ⋅ 
+1+N(a)
+N 
+parent
+​
+ (a)+1
+
+​
+ 
+​
+ +β 
+cut
+​
+ I 
+cut
+​
+ (a)ρ 
+comp
+​
+ (a)+β 
+qd
+​
+ N 
+QD
+​
+ (a)
+Here 
+Q
+^
+(
+a
+)
+∈
+[
+0
+,
+1
+]
+Q
+^
+​
+ (a)∈[0,1] is the mean backed-up epistemic progress 
+Δ
+P
+ΔP (with AND-nodes propagating the minimum/hardest child value), 
+c
+puct
+=
+1.40
+c 
+puct
+​
+ =1.40, 
+P
+EIG
+(
+a
+)
+=
+H
+(
+branch_viability
+)
+⋅
+(
+1
+−
+redundancy_overlap
+)
+⋅
+cut_leverage
+(
+a
+)
+∈
+(
+0
+,
+1
+]
+P 
+EIG
+​
+ (a)=H(branch_viability)⋅(1−redundancy_overlap)⋅cut_leverage(a)∈(0,1], 
+C
+est
+(
+a
+)
+∈
+[
+0.1
+,
+1.0
+]
+C 
+est
+​
+ (a)∈[0.1,1.0] is the normalized estimated USD plus wall-clock cost with exponent 
+η
+=
+0.35
+η=0.35 (prioritizing cheap solver probes before expensive Lean decomposition, per BudgetPV), 
+β
+cut
+=
+0.30
+β 
+cut
+​
+ =0.30 rewards actions expected to emit high-compression ObstructionCut or CountermodelCut lemmas (
+ρ
+comp
+∈
+[
+0
+,
+1
+]
+ρ 
+comp
+​
+ ∈[0,1]), and 
+N
+QD
+(
+a
+)
+=
+1
+/
+(
+1
++
+n
+cell
+(
+a
+)
+)
+N 
+QD
+​
+ (a)=1/(1+n 
+cell
+​
+ (a)) with 
+β
+qd
+=
+0.25
+β 
+qd
+​
+ =0.25 (doubled to 0.50 during ORTHOGONAL_PARADIGM_PIVOT) drives sampling into under-explored CVT-MAP-Elites mathematical niches.   
+
+Python
+# governance/primal_dual_engine.py — Coupled Primal-Dual Scheduler & Cross-Track Cut Bus
+from __future__ import annotations
+import math, random
+from typing import Literal
+
+def select_next_math_action(
+    graph: "PrimalDualGraph",
+    archive: "MathMomeCvtArchive",
+    ledger: "ObstructionLedger",
+    bandit: "PrimalDualBanditState",
+    meta_mode: "MathMetaMode",
+    rng: random.Random,
+) -> "ScheduledMathAction":
+    # 0. Zero-Token Short-Circuit: Cycle 0 recon, freshly compressed sweeps, or ready closure
+    if graph.cycle_index == 0 or meta_mode == "MODE_RECON_SCOUT":
+        return ScheduledMathAction(track="RECON", action_type="ZERO_TOKEN_RECON_SWEEP", llm_required=False)
+    if ready_assembly := graph.find_ready_global_closure():
+        return ScheduledMathAction(
+            track=ready_assembly.track,
+            action_type="EXHAUSTIVE_INFEASIBILITY_CERT" if ready_assembly.track == "DUAL" else "LEAN_SUBGOAL_DECOMPOSE",
+            target_node_id=ready_assembly.node_id,
+            llm_required=False,
+        )
+    if graph.pending_high_compression_cut_ratio() >= 10.0:
+        return ScheduledMathAction(
+            track="PRIMAL",
+            action_type="FINITE_MODEL_SYNTHESIS",
+            target_node_id=graph.best_primal_root_id(),
+            llm_required=False,  # Zero-token solver re-run with injected ObstructionCut
+        )
+
+    # 1. Macro-Track Selection (Meta-Controller Overrides or Discounted TTTS + Log-Odds Tilt)
+    p_inf = 1.0 / (1.0 + math.exp(-max(-6.0, min(6.0, bandit.log_odds_imp))))
+    if meta_mode == "MODE_GLOBAL_CLOSURE":
+        chosen_track: Literal["PRIMAL", "DUAL"] = "DUAL" if p_inf >= 0.5 else "PRIMAL"
+    elif bandit.primal_consec_fails >= 5 and p_inf > 0.80:
+        chosen_track = "DUAL"
+    elif meta_mode == "MODE_CROSS_POLLINATE_LIFT":
+        chosen_track = "PRIMAL" if graph.has_unmatched_small_n_models() else "DUAL"
+    else:
+        theta_p = rng.betavariate(bandit.alpha_primal, bandit.beta_primal)
+        theta_d = rng.betavariate(bandit.alpha_dual, bandit.beta_dual)
+        w_p, w_d = 0.90 - 0.65 * p_inf, 0.25 + 0.65 * p_inf
+        leader = "PRIMAL" if (theta_p * w_p) >= (theta_d * w_d) else "DUAL"
+        entropy = -(p_inf * math.log2(max(1e-9, p_inf)) + (1.0 - p_inf) * math.log2(max(1e-9, 1.0 - p_inf)))
+        gamma_leader = 0.82 - 0.27 * entropy
+        chosen_track = leader if rng.random() < gamma_leader else ("DUAL" if leader == "PRIMAL" else "PRIMAL")
+
+    # 2. Candidate Enumeration Filtered by Track & Active MetaMode
+    candidates = graph.enumerate_legal_actions(
+        track=chosen_track,
+        meta_mode=meta_mode,
+        archive=archive,
+        ledger=ledger,
+        diversity_boost=(meta_mode == "MODE_CROSS_POLLINATE_LIFT" or graph.tier2_collapse_active),
+    )
+
+    # 3. Within-Track Cost-Aware Epistemic-PUCT-EIG + Cut Leverage + QD Novelty Scoring
+    beta_qd = 0.50 if graph.tier2_collapse_active else 0.25
+    best_score, best_action = -1e9, candidates[0]
+    for act in candidates:
+        q_val = graph.backed_up_q(act.target_node_id)
+        eig = graph.estimate_eig(act, ledger)
+        cost_factor = max(0.10, act.estimated_cost_norm) ** 0.35
+        n_parent = graph.parent_visits(act.target_node_id)
+        puct = 1.40 * (eig / cost_factor) * math.sqrt(n_parent + 1.0) / (1.0 + act.visits)
+        cut_bonus = 0.30 * act.expected_cut_compression if act.can_emit_cross_track_cut else 0.0
+        qd_bonus = beta_qd * archive.cell_novelty(act.behavior_descriptor)
+        score = q_val + puct + cut_bonus + qd_bonus
+        if score > best_score:
+            best_score, best_action = score, act
+    return best_action
+Part 3: Active Probing Taxonomy, Small-to-General Lifting, and Solver-Feedback Transduction
+To defeat geometric step-count decay and prevent the LLM from emitting unverified 300-line Lean files or blindly guessing large mathematical structures, mathfax-agent restricts every cycle to one narrow, typed mathematical probe executed through Two-Stage AI Decoding: Stage A (Reasoning tier) produces free-form mathematical derivation prose, and Stage B (Fast tier) projects that prose through the inherited 4-tier decoding ladder (constrained grammar decoding 
+→
+→ tool-call schema 
+→
+→ strict JSON mode 
+→
+→ deterministic recovery) into one frozen LocalProbeProposal.   
+
+3.1 Formal Input/Output Contracts for the 9 Typed Probing Actions
+Action Type	Track & Cost	Primary Part-1 Solver Engines	Narrow Bounded Move Contract (Input 
+→
+→ Output)	Verified Cycle Artifact Emitted
+ZERO_TOKEN_RECON_SWEEP	Recon ($0.00)	FINITE_SAT_CP_MODEL, ALGEBRAIC_IDEAL_GROBNER, CONIC_MILP_EXACT_RATIONAL, SEMIALGEBRAIC_SOS_PUTINAR	No LLM call. Screens finite carriers 
+n
+∈
+{
+1
+…
+6
+}
+n∈{1…6}, modular reductions 
+F
+p
+F 
+p
+​
+  (
+p
+∈
+{
+2
+,
+3
+,
+5
+,
+7
+}
+p∈{2,3,5,7}), automorphism symmetry groups, and cheap LP / degree-2 SOS bounds.	Empirical Recon Table + Cycle-0 
+L
+0
+imp
+L 
+0
+imp
+​
+  + early exact ModelWitness or ObstructionCert
+FINITE_MODEL_SYNTHESIS	Primal (Tier-0 or LLM-guided)	FINITE_SAT_CP_MODEL, SMT_THEORY_SOLVE (cvc5 FMF), EQUATIONAL_ATP_SUPERPOSITION (Vampire -sa fmb)	Searches bounded carrier 
+n
+∈
+[
+N
+lo
+,
+N
+hi
+]
+n∈[N 
+lo
+​
+ ,N 
+hi
+​
+ ] or near-miss MaxSAT/CP relaxation with all active Dual ObstructionCuts injected as hard constraints.	Explicit finite model 
+M
+n
+M 
+n
+​
+  (certified witness or near-miss residual 
+r
+(
+M
+n
+)
+r(M 
+n
+​
+ )) or bounded LratUnsatCert
+SYMBOLIC_FAMILY_LIFT	Primal (Stage A+B)	LEAN_CIC_STRUCTURAL (grind, omega, ring), SMT_THEORY_SOLVE, ALGEBRAIC_IDEAL_GROBNER	
+LLM inspects ≥2 certified small-
+n
+n models in Block C and proposes 1 parametric family 
+M
+(
+n
+)
+M(n) or recurrence (per AlphaEvolve/PatternBoost lifting).
+
+General-
+n
+n constructive Lean def + verification obligations, or concrete failing 
+n
+∗
+n 
+∗
+  counterexample
+QUANTIFIED_INSTANTIATION_PROBE	Primal / Dual (Stage A+B)	SMT_THEORY_SOLVE (cvc5/Z3 UFNIRA/UFLRA + querysmt), EQUATIONAL_ATP_SUPERPOSITION	
+AquaForte-style probe: LLM proposes ≤3 explicit witness function definitions 
+f
+i
+(
+x
+ˉ
+)
+f 
+i
+​
+ ( 
+x
+ˉ
+ ) and/or ≤4 E-matching triggers for one connected constraint component.
+
+Unlocked SAT model (lifted to Lean witness) or UNSAT core (querysmt script / SmtAletheUnsatCert)
+OBSTRUCTION_CONJECTURE_PROBE	Dual (Stage A+B)	LEAN_CIC_STRUCTURAL, SMT_THEORY_SOLVE, FINITE_SAT_CP_MODEL, ALGEBRAIC_IDEAL_GROBNER	LLM conjectures 1 structural invariant, homomorphism, parity/modular congruence, or forbidden substructure 
+Q
+(
+M
+)
+Q(M) necessary for 
+Φ
+(
+M
+)
+Φ(M), coupled with parallel falsification check.	Certified PartialObstructionLemma (fires ObstructionCut) or concrete countermodel (fires CountermodelCut)
+CERTIFICATE_ANSATZ_PROBE	Dual / Primal (Stage A+B)	SEMIALGEBRAIC_SOS_PUTINAR (CSDP/Clarabel + leanprover/sos), ALGEBRAIC_IDEAL_GROBNER, RIGOROUS_INTERVAL_AFFINE_DYNAMICAL	
+NSPI/INEQAGENT/LLM2Cert-style probe: LLM proposes a candidate SOS monomial basis, Artin/Putinar multiplier (e.g., 
+x
+2
++
+y
+2
+x 
+2
+ +y 
+2
+ ), Lyapunov/barrier ansatz, or Nullstellensatz degree/ordering refined numerically and rationalized exactly.
+
+PositivstellensatzSosCert, NullstellensatzGrobnerCert, certified Lyapunov/barrier Lean proof, or recovery failure brief
+LEAN_SUBGOAL_DECOMPOSE	Primal / Dual (Stage A+B)	LEAN_CIC_STRUCTURAL (Pantograph/Kimina pool, grind, aesop, omega, bv_decide, Vampire-Hammer)	
+DeepSeek-Prover-V2/Goedel-Architect probe: splits 1 stuck Lean goal into ≤5 typed have checkpoints with explicit DAG dependencies; verifies each leaf independently and runs parallel negation on unproved leaves.
+
+Verified intermediate Lean lemmas cached in Lemma Pool, or STATEMENT WRONG / PROOF TOO HARD diagnosis
+ORTHOGONAL_PARADIGM_PIVOT	Primal / Dual (Stage A+B)	Any Part-1 engine strictly disjoint from active branch's paradigm axis	Triggered by Tier-2 stall or CVT-MAP-Elites gap: forces reformulation into an orthogonal lens (e.g., analytic LP/SOS 
+→
+→ combinatorial SAT/LRAT, or algebraic Gröbner 
+→
+→ inductive invariant).	Fresh root node inside an under-sampled CVT-MAP-Elites Voronoi cell
+EXHAUSTIVE_INFEASIBILITY_CERT	Dual (Tier-0 first, LLM stitch if needed)	CONIC_MILP_EXACT_RATIONAL (SCIP 10.0/SoPlex 8.0 VIPR), FINITE_SAT_CP_MODEL (LRAT), SEMIALGEBRAIC_SOS_PUTINAR, RIGOROUS_INTERVAL_AFFINE_DYNAMICAL, LEAN_CIC_STRUCTURAL	Deliberate global closure push once obstructions converge or 
+p
+t
+imp
+>
+0.85
+p 
+t
+imp
+​
+ >0.85: runs exact rational/interval/LRAT/Putinar/Lean global refutation over the sealed INIT_LOCK domain.	Sealed TIER_1_LEAN_KERNEL or TIER_2_INDEPENDENT_PROOF_CHECKER global ObstructionCertificate (exit code 2)
+  
+Stage B projects every LLM turn into a frozen LocalProbeProposal enforcing strict cardinality caps (at most 1 conjecture or family, ≤3 function instantiations, or ≤5 have subgoals per cycle) paired with a mandatory falsifiable_prediction:
+
+Python
+from typing import Dict, Literal, Optional, Tuple
+from pydantic import BaseModel, ConfigDict, Field
+
+MathProbeActionType = Literal[
+    "ZERO_TOKEN_RECON_SWEEP",
+    "FINITE_MODEL_SYNTHESIS",
+    "SYMBOLIC_FAMILY_LIFT",
+    "QUANTIFIED_INSTANTIATION_PROBE",
+    "OBSTRUCTION_CONJECTURE_PROBE",
+    "CERTIFICATE_ANSATZ_PROBE",
+    "LEAN_SUBGOAL_DECOMPOSE",
+    "ORTHOGONAL_PARADIGM_PIVOT",
+    "EXHAUSTIVE_INFEASIBILITY_CERT",
+]
+
+class LocalProbeProposal(BaseModel):
+    """Strict Stage-B JSON contract enforcing surgical, locally verifiable math moves."""
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    proposal_id: str
+    track: Literal["PRIMAL", "DUAL"]
+    action_type: MathProbeActionType
+    target_node_id: str                              # Must match active focus node in Block C
+    target_engine: Literal[
+        "FINITE_SAT_CP_MODEL", "SMT_THEORY_SOLVE", "EQUATIONAL_ATP_SUPERPOSITION",
+        "ALGEBRAIC_IDEAL_GROBNER", "CONIC_MILP_EXACT_RATIONAL",
+        "SEMIALGEBRAIC_SOS_PUTINAR", "RIGOROUS_INTERVAL_AFFINE_DYNAMICAL",
+        "LEAN_CIC_STRUCTURAL",
+    ]
+    finite_domain_bounds: Optional[Tuple[int, int]] = None
+    symbolic_family_expr: Optional[str] = Field(default=None, max_length=600)
+    smt_instantiations: Dict[str, str] = Field(default_factory=dict, max_length=3)
+    smt_triggers: Tuple[str, ...] = Field(default=(), max_length=4)
+    conjectured_obstruction_lean: Optional[str] = Field(default=None, max_length=500)
+    ansatz_monomial_basis_or_multiplier: Optional[str] = Field(default=None, max_length=400)
+    lean_have_subgoals: Tuple[str, ...] = Field(default=(), max_length=5)
+    pivot_target_paradigm: Optional[Literal["COMBINATORIAL", "ALGEBRAIC", "ANALYTIC", "INDUCTIVE"]] = None
+    falsifiable_prediction: str = Field(max_length=240)
+    mathlib_lemmas_cited: Tuple[str, ...] = Field(default=(), max_length=6)
+3.2 Deterministic Solver-Feedback Transducer (governance/feedback_transducer.py)
+To neutralize the 64.5% LLM self-correction blind spot on raw solver logs, governance/feedback_transducer.py deterministically converts every Part-1 solver artifact—at $0.00 LLM cost—into a compact, top-
+k
+k ranked MathDiagnosisPacket (≤320 tokens serialized into Block C) assigned to exactly one of six mutually exclusive Causal Scopes:   
+
+GLOBAL_IRREDUCIBLE: Independently certified impossibility bound strictly to INIT_LOCK axioms (TIER_1_LEAN_KERNEL or TIER_2_INDEPENDENT_PROOF_CHECKER) 
+⟹
+⟹ routes directly to MODE_GLOBAL_CLOSURE and DEFINITIVE_INFEASIBILITY_CERTIFIED (exit code 2).
+
+PARTIAL_OBSTRUCTION_CERTIFIED: Certified necessary condition 
+∀
+M
+.
+Φ
+(
+M
+)
+⟹
+Q
+(
+M
+)
+∀M.Φ(M)⟹Q(M) not yet deriving 
+⊥
+⊥ 
+⟹
+⟹ fires ObstructionCut (Dual 
+→
+→ Primal solver injection, Rung-0 MEP, and Block B registration).
+
+SUBSPACE_EXCLUDED: Certified impossibility on a strict subset of the search space (bounded carrier 
+n
+≤
+N
+n≤N, fixed symmetry class, or compact box 
+B
+⊂
+Ω
+B⊂Ω) 
+⟹
+⟹ prunes that branch and writes canonical MEP to cross_track_cuts.
+
+CONJECTURE_FALSIFIED_BY_COUNTERMODEL: Concrete verified witness refuting an unproven Dual conjecture 
+Q
+Q or Primal family 
+M
+(
+n
+)
+M(n) 
+⟹
+⟹ fires CountermodelCut, retracts the invalid subtree, and injects the minimal counterexample into Block C.
+
+LOCAL_REPAIRABLE: Actionable structural near-miss carrying quantitative direction (1 failing clause, Gram-matrix nullspace exposing vector, singular Krawczyk midpoint requiring bisection, or PROOF TOO HARD Lean subgoal) 
+⟹
+⟹ remains on active branch for surgical repair.
+
+NUMERICAL_OR_SYNTAX_FRICTION: Quarantined Duhem–Quine numerical instability (floating-point SDP rounding failure, dReal 
+δ
+δ-sat, interval wrapping, ill-conditioned simplex basis) or Lean/IR syntax/type error 
+⟹
+⟹ strictly blocked from polluting the mathematical obstruction ledger and assigned 
+Δ
+P
+t
+=
+0.0
+ΔP 
+t
+​
+ =0.0. Lean syntax and type errors stay inside the ephemeral micro-repair loop bounded by b_repair <= 2 retries and ≤256 tokens—grounded in Fix, Not Just Resample (Oct 2026), which showed a single repair (
+R
+=
+1
+R=1) recovers 84–96% of all fixable proofs while unbounded retries waste compute.   
+
+Part-1 Solver Artifact	Deterministic Extraction & Top-
+k
+k Ranking Algorithm	Causal Scope Classification	Compact Block C Distillation Template (≤320 tok)
+LRAT / SAT UNSAT Cores (CaDiCaL/Kissat, bv_decide)
+
+Trace LRAT dependency graph to extract minimal UNSAT core (MUS) clauses; map back to MathIR constraint IDs; rank top-5 structural constraints or vertices by core degree.	Full domain 
+→
+→ GLOBAL_IRREDUCIBLE; bounded 
+n
+≤
+N
+n≤N or fixed symmetry 
+→
+→ SUBSPACE_EXCLUDED.	[SAT_MUS] Domain: n<=N. Core: 14/840 clauses. Top conflict constraints: {c3, c7, c11}. LRAT verified (TIER_1 bv_decide).
+SMT Countermodels & UNSAT Cores (cvc5/Z3, querysmt, lean-smt)
+
+For SAT: shrink integer/bit-width magnitudes to a minimal countermodel and evaluate the violated predicate explicitly; for UNSAT: extract QuickXplain/cvc5 MUS assertions plus querysmt theory hints; for UNKNOWN/timeout/
+δ
+δ-sat: list stuck quantified trigger terms.	Verified model of 
+Φ
+Φ 
+→
+→ Primal closure; witness of 
+¬
+Q
+¬Q 
+→
+→ CONJECTURE_FALSIFIED_BY_COUNTERMODEL; UNSAT 
+→
+→ GLOBAL_IRREDUCIBLE / SUBSPACE_EXCLUDED; UNKNOWN/
+δ
+δ-sat 
+→
+→ LOCAL_REPAIRABLE or NUMERICAL_OR_SYNTAX_FRICTION.	[SMT_MODEL] Q falsified at (x=-4, y=3): LHS=5 != RHS. Lift checked in Lean. OR [SMT_STUCK] Quantifier forall x,y on f(x+y) hit E-match loop (420 insts). Propose explicit f(t) or trigger.
+Gröbner Bases & Nullstellensatz Remainders (FLINT/Singular, Lean grind ring solver)
+
+If 
+1
+∈
+G
+1∈G: extract sparse exact cofactors 
+a
+i
+∈
+Q
+[
+x
+]
+a 
+i
+​
+ ∈Q[x] certifying 
+1
+=
+∑
+a
+i
+f
+i
+1=∑a 
+i
+​
+ f 
+i
+​
+  (e.g., 
+(
+−
+x
+−
+1
+)
+(
+x
+y
+−
+1
+)
++
+x
+(
+x
+2
++
+y
+−
+1
+)
++
+(
+−
+x
+2
+)
+(
+x
+−
+y
+)
+=
+1
+(−x−1)(xy−1)+x(x 
+2
+ +y−1)+(−x 
+2
+ )(x−y)=1) ranked by degree. If 
+1
+∉
+G
+1∈
+/
+G: emit canonical normal form 
+NF
+⁡
+G
+(
+p
+)
+NF 
+G
+​
+ (p), Hilbert dimension 
+dim
+⁡
+(
+I
+)
+dim(I), lowest-degree univariate elimination polynomial in 
+G
+∩
+Q
+[
+x
+k
+]
+G∩Q[x 
+k
+​
+ ], and check for complex roots.
+
+1
+∈
+G
+1∈G over 
+Q
+/
+F
+p
+Q/F 
+p
+​
+  
+→
+→ GLOBAL_IRREDUCIBLE (or PARTIAL_OBSTRUCTION_CERTIFIED if elimination yields a new necessary relation); 
+1
+∉
+G
+1∈
+/
+G with complex roots 
+→
+→ LOCAL_REPAIRABLE (pivot to real Putinar SOS).	[GROEBNER] 1 not in I (dim=0 over C; complex root x^2=(sqrt(5/2)+i*sqrt(1/2))/2). Elim poly: 4y^4 - 4y^2 + 3 = 0 (no real root). Pivot to Putinar SOS.
+CSDP / Clarabel SOS Gram-Matrix & Facial-Reduction Diagnostics (leanprover/sos, NSPI, INEQAGENT, Sieve-SDP)
+
+Audit Gram eigenvalues 
+λ
+min
+⁡
+(
+G
+)
+λ 
+min
+​
+ (G) and exact rational 
+L
+D
+L
+⊤
+LDL 
+⊤
+  pivot failure index. Run Sieve-SDP exposing-vector check to extract exact rational nullspace vectors 
+v
+∈
+ker
+⁡
+(
+G
+)
+v∈ker(G) revealing vanishing boundary monomials. Separate exact rational rounding failure from true SDP infeasibility.	
+Exact rational 
+L
+D
+L
+⊤
+LDL 
+⊤
+  on target 
+−
+1
+−1 
+→
+→ GLOBAL_IRREDUCIBLE; float SDP claims feasible but exact 
+L
+D
+L
+⊤
+LDL 
+⊤
+  fails (
+det
+⁡
+=
+−
+10
+−
+8
+<
+0
+det=−10 
+−8
+ <0) 
+→
+→ NUMERICAL_OR_SYNTAX_FRICTION (Duhem–Quine guard); true SDP infeasible at deg 
+d
+d 
+→
+→ LOCAL_REPAIRABLE (bump degree 
+d
++
+2
+d+2, apply facial reduction 
+P
+b
+P 
+b
+​
+ , or propose multiplier like 
+x
+2
++
+y
+2
+x 
+2
+ +y 
+2
+  for Motzkin).
+
+[SOS_DIAG] Deg-6 unconstrained SDP infeasible (Motzkin boundary). Nullspace exposing vectors: [x^2y - y, xy^2 - x]. Suggest Putinar multiplier (x^2+y^2) or deg-8 basis.
+Farkas Rays & MILP IIS/VIPR Conflicts (HiGHS, SCIP 10.0/SoPlex 8.0)
+
+Sparsify exact 
+Q
+Q Farkas dual ray 
+y
+y (
+γ
+(
+y
+)
+>
+0
+γ(y)>0) and extract native SCIP 10.0 MIP IIS (top-6 tightest rows and conflicting binaries); on feasible LP relaxations of infeasible integer problems, report integrality gap and fractional support (e.g., 
+χ
+f
+(
+M
+4
+)
+=
+29
+/
+10
+<
+3
+χ 
+f
+​
+ (M 
+4
+​
+ )=29/10<3).
+
+Exact Farkas / VIPR over INIT_LOCK 
+→
+→ GLOBAL_IRREDUCIBLE; subproblem IIS 
+→
+→ SUBSPACE_EXCLUDED; ill-conditioned float LP prior to exact SoPlex escalation 
+→
+→ NUMERICAL_OR_SYNTAX_FRICTION.	[MILP_IIS] Exact Q-Farkas gamma=5/1 verified (VIPR TIER_2). Minimal IIS (4 rows, 2 binaries): {row_deg, row_parity, b_1, b_2}.
+Arb / Krawczyk Non-Convergence & Singular Jacobian Boxes (python-flint/Arb, Rust Krawczyk)
+
+Partition each box 
+X
+X into EXCLUDED (
+0
+∉
+F
+(
+X
+)
+0∈
+/
+F(X) or 
+K
+(
+X
+)
+∩
+X
+=
+∅
+K(X)∩X=∅), CONTRACTIVE_UNIQUE (
+K
+(
+X
+)
+⊂
+int
+⁡
+(
+X
+)
+K(X)⊂int(X)), SINGULAR_JACOBIAN (
+0
+∈
+det
+⁡
+F
+′
+(
+X
+)
+0∈detF 
+′
+ (X) and 
+∣
+I
+−
+Y
+F
+′
+(
+X
+)
+∣
+∞
+≥
+1
+∣I−YF 
+′
+ (X)∣ 
+∞
+​
+ ≥1, naming widest Jacobian axis), or WRAPPING_PRECISION_COLLAPSE.	
+Exhaustive partition all EXCLUDED 
+→
+→ GLOBAL_IRREDUCIBLE/SUBSPACE_EXCLUDED; SINGULAR_JACOBIAN (e.g., norm 21.0 on 
+[
+0.99
+,
+1.01
+]
+[0.99,1.01]) 
+→
+→ LOCAL_REPAIRABLE (bisect at singular locus or deflate); WRAPPING_PRECISION_COLLAPSE 
+→
+→ NUMERICAL_OR_SYNTAX_FRICTION (escalate Arb 64 
+→
+→ 256 
+→
+→ 1,024 bits).
+
+`[KRAWCZYK] Box [0.99, 1.01] non-contractive:
+Lean 4 Tactic, Type-Error & InfoTree Goal States (Pantograph, Kimina, AXLE)
+
+Parse Lean JSON error span and InfoTree into UNKNOWN_IDENT (auto-append top-3 LeanExplore/LeanSearch v2 matching signatures), TYPE_MISMATCH (expected vs. inferred head diff), UNSOLVED_GOAL (prune unused hypotheses, keep ≤6 relevant lines plus target), or FORBIDDEN_AXIOM_OR_SORRY.	UNKNOWN_IDENT, TYPE_MISMATCH, syntax error 
+→
+→ NUMERICAL_OR_SYNTAX_FRICTION (b_repair <= 2); UNSOLVED_GOAL after timeout 
+→
+→ LOCAL_REPAIRABLE (PROOF TOO HARD 
+→
+→ LEAN_SUBGOAL_DECOMPOSE or parallel negation).	[LEAN_GOAL] Subgoal h2 open (1/4 remaining). Local hyps: {hp : Nat.Prime p, hmod : p % 6 = 1}. Target: ∃ a, a^2 - a + 1 ≡ 0 [MOD p]. Mathlib: ZMod.exists_sq_eq_neg_three.
+  
+Part 4: Context Compiler (Block A |
+| B |
+| C), Diversity Descriptors, and Anti-Rot Governance
+
+4.1 Exact Token-Budgeted Prompt Architecture (control/context_compiler.py)
+To guarantee that Cycle 80 or Cycle 200 operates under the exact same token budget and signal density as Cycle 5—eliminating context rot and ACE self-summarization collapse while sustaining ≥80% KV-cache prefix stability (approaching metafax-agent's ~87% live DeepSeek benchmark)—control/context_compiler.py compiles a strictly bounded, deterministic two-stage prompt layout totaling 9,950 tokens combined across Stage A and Stage B (650 tokens beneath the inherited 10,600-token ceiling).   
+
+
+Prompt Segment	Mutability Policy	Hard Token Cap	Canonical Contents (Strict Deterministic Order)	KV-Cache Breakpoint
+Stage A — Block A	100% Immutable (run lifetime)	≤4,400 tok	(1) Sealed INIT_LOCK (0x07) MathProblemSpec plus exact Lean 4 target Prop and negation; (2) Pinned Lean 4 / Mathlib toolchain header and imports; (3) Part-1 8-Engine solver capability table and 3-tier TCB rules; (4) Narrow-probe contract and allowed MathProbeActionType semantics.	Breakpoint #1 at byte end of Block A
+Stage A — Block B	Epoch-Pinned (rebuilt every k=5 cycles or phase shift)	≤2,400 tok	(1) Deterministic MathProblemSpaceMap cartography table (Primal best residual and max certified n, Dual best bound and open subgoals); (2) Cached verified Lemma Pool headers (Seed-Prover 1.5 signature-only style, ≤15 lemmas); (3) Top-12 global/family NEGATIVE_CONSTRAINT_ONLY ObstructionCut walls ranked by space compression; (4) Active falsified Dual conjectures digest (≤6 CountermodelCuts).	Breakpoint #2 at byte end of Block B
+Stage A — Block C	Dynamic Per-Cycle (ephemeral, uncached)	≤850 tok	(1) Active MetaMode plus scheduled track and action_type directive; (2) Target PrimalDualNode state; (3) Distilled MathDiagnosisPacket (≤320 tok) or Cycle-0 Recon slice; (4) Top-5 contextual local obstructions (Rel≥0.25) plus Top-6 retrieved Mathlib signatures (LeanExplore/LeanSearch v2).	Uncached dynamic suffix
+Stage B — Block A_B	100% Immutable (run lifetime)	≤1,800 tok	Frozen Pydantic v2 JSON schema for LocalProbeProposal plus canonical sorted allow-lists of target_engine, action_type, and active Lean identifiers.	Breakpoint #1 (Stage B)
+Stage B — Block C_B	Dynamic Per-Cycle (ephemeral)	≤500 tok	Concise Stage A mathematical prose derivation plus exact target_node_id.	Uncached dynamic suffix
+Four deterministic invariants guarantee zero context rot and prefix byte-stability across all providers. First, zero volatile fields precede Breakpoint #2: cycle counters, timestamps, elapsed USD balances, random UUIDs, and unsorted dictionary keys are strictly forbidden in Block A and Block B, with every table sorted by (track, paradigm, blake3_digest) and serialized via RFC 8785 JCS. Second, obeying ACE's non-LLM delta discipline, an LLM never summarizes or rewrites Block B; context_compiler.py renders Block B deterministically from SQLite tables into fixed slot budgets. Third, Epoch Rollover commits to 
+k
+=
+5
+k=5 cycles: in a 300-seed analytical simulation incorporating 4% stochastic forced phase-transition rollovers, 
+k
+=
+5
+k=5 exceeds the 80% Stage-A target across all run lengths (80.41% at 
+T
+=
+40
+T=40, 81.22% at 
+T
+=
+80
+T=80, and 81.72% at 
+T
+=
+200
+T=200; 81.90% steady-state with zero forced rollovers; 80.31% combined A+B at 
+T
+=
+80
+T=80) without incurring 
+k
+=
+6
+k=6 staleness. Immediate forced rollover triggers strictly on four structural events: a ≥10× compression ObstructionCut, a CountermodelCut retracting an active Dual branch, entry into ORTHOGONAL_PARADIGM_PIVOT, or a newly certified milestone lemma or finite-
+n
+n jump. Fourth, Three-Tier Obstruction and Mathlib Slicing prevents ledger bloat beyond 50–200 cycles: Tier 1 holds the top-12 global walls in Block B; Tier 2 scores remaining SQLite MEPs against active focus node 
+v
+v via   
+
+Rel
+⁡
+(
+c
+,
+v
+)
+=
+0.35
+I
+[
+paradigm
+(
+c
+)
+=
+paradigm
+(
+v
+)
+]
++
+0.30
+∣
+sym
+(
+c
+)
+∩
+sym
+(
+v
+)
+∣
+max
+⁡
+(
+1
+,
+∣
+sym
+(
+c
+)
+∣
+)
++
+0.20
+I
+[
+engine
+(
+c
+)
+=
+engine
+(
+v
+)
+]
++
+0.15
+domain_overlap
+(
+c
+,
+v
+)
+Rel(c,v)=0.35I[paradigm(c)=paradigm(v)]+0.30 
+max(1,∣sym(c)∣)
+∣sym(c)∩sym(v)∣
+​
+ +0.20I[engine(c)=engine(v)]+0.15domain_overlap(c,v)
+injecting only the top 5 with 
+Rel
+⁡
+≥
+0.25
+Rel≥0.25 alongside the top 6 compact declaration signatures (zero proof bodies) from the offline LeanExplore hybrid index into Block C; and Tier 3 enforces 100% off-prompt screening mechanically in the Rung-0 pre-filter.   
+
+=== [BLOCK A :: IMMUTABLE RUN PREFIX :: CACHE_BREAKPOINT_1_BELOW] ===
+
+INIT_LOCK CONTRACT (BLAKE3_0x07: <init_lock_digest>)
+TASK_MODE: UNIVERSAL_MATH_SYNTHESIS_AND_OBSTRUCTION
+TARGET_PROP_LEAN:
+theorem target_exists : ∃ M : , 
+NEGATION_PROP_LEAN:
+theorem target_infeasible : ∀ M : , ¬ ()
+LEAN_ENV: Lean v4.29+ | Mathlib commit <pinned_sha> | Allowed Axioms: {propext, Classical.choice, Quot.sound}
+TCB_RULES: Zero sorry/admit/native_decide. External solvers are untrusted certificate generators only.
+ACTIVE_ENGINES: [FINITE_SAT_CP_MODEL, SMT_THEORY_SOLVE, EQUATIONAL_ATP_SUPERPOSITION,
+ALGEBRAIC_IDEAL_GROBNER, CONIC_MILP_EXACT_RATIONAL, SEMIALGEBRAIC_SOS_PUTINAR,
+RIGOROUS_INTERVAL_AFFINE_DYNAMICAL, LEAN_CIC_STRUCTURAL]
+PROTOCOL: Output concise mathematical reasoning for ONE surgical LocalProbeProposal matching the Block C directive. Never regenerate full prior proofs.
+=== [END BLOCK A :: CACHE_BREAKPOINT_1] ===
+
+=== [BLOCK B :: EPOCH-PINNED WORLD MODEL :: CACHE_BREAKPOINT_2_BELOW] ===
+
+PROBLEM-SPACE CARTOGRAPHY (EPOCH_DIGEST: <blake3_epoch_hash>)
+| Track | Paradigm | Active Roots | Best Certified Boundary / Residual | Open Subgoals |
+| PRIMAL | COMBINATORIAL | 2 | Certified n=4 model; lifted n=7..49 | 1 |
+| DUAL | ALGEBRAIC | 1 | Mod-3 & Mod-7 cuts (1031.2x prune) | 2 |
+
+VERIFIED LEMMA POOL (COMPACT SIGNATURES, MAX 15)
+[L01 | TIER_1] lemma obs_mod3 : ∀ x y z w, Phi x y z w → 3 ∣ x ∧ 3 ∣ y
+
+[L02 | TIER_1] lemma obs_mod7 : ∀ x y z w, Phi x y z w → 7 ∣ z ∧ 7 ∣ w
+
+GLOBAL NEGATIVE_CONSTRAINT_ONLY WALLS (TOP 12 BY PRUNED VOLUME)
+[MEP_a19f] EXCLUDED: n ∈ {2, 3} (LRAT TIER_1, zero non-comm models)
+
+[MEP_c402] EXCLUDED: 3 ∣ z ∨ 3 ∣ w (Lean TIER_1, contradiction mod 3)
+
+FALSIFIED DUAL CONJECTURES (COUNTERMODEL CUTS, MAX 6)
+[CMC_77b1] REFUTED: "∀ n even, all models commutative" — Countermodel M_4 table certified.
+=== [END BLOCK B :: CACHE_BREAKPOINT_2] ===
+
+=== [BLOCK C :: EPHEMERAL CYCLE FOCUS :: UNCACHED] ===
+DIRECTIVE: MODE=MODE_CROSS_POLLINATE_LIFT | TRACK=PRIMAL | ACTION=SYMBOLIC_FAMILY_LIFT
+TARGET_NODE: node_p_0014 (Parent: M_4, M_7 certified finite models)
+DIAGNOSIS_PACKET [LOCAL_REPAIRABLE]:
+Small-n certified models: n=4 (GF(4) affine), n=7 (3x+5y mod 7), n=13 (4x+10y mod 13).
+Pattern invariant: a + b ≡ 1 (mod n) and a^2 - a + 1 ≡ 0 (mod n).
+LOCAL_RELEVANT_MEPS (TOP 5):
+
+[MEP_a19f] n ∈ {2,3} UNSAT (a^2 - a + 1 = 0 has no non-trivial root in Z/2Z or Z/3Z).
+MATHLIB_RETRIEVAL_SLICE (TOP 6 SIGNATURES):
+
+ZMod.exists_sq_eq_neg_three_of_mod_six_eq_one : ...
+
+CommRing.isUnit_of_mul_eq_one : ...
+TASK: Propose ONE general-n parametric construction and Lean proof obligation targeting all primes p ≡ 1 (mod 6).
+=== [END BLOCK C] ===
+
+4.2 Mathematical Quality-Diversity Descriptors (Off-Prompt MOME CVT-MAP-Elites)
+To prevent mode collapse onto a single mathematical lens—such as iterating endlessly on continuous LP relaxations when a combinatorial SAT proof is required, or brute-forcing finite tables when a Gröbner ideal computation closes the problem immediately—Layers 3 and 4 maintain an off-prompt Multi-Objective CVT-MAP-Elites archive 
+A
+QD
+A 
+QD
+​
+  (mome_cvt_cells SQLite table) partitioned into 
+K
+=
+32
+K=32 deterministic Centroidal Voronoi Tessellation cells over the 5D unit hypercube 
+[
+0
+,
+1
+]
+5
+[0,1] 
+5
+  (fixed-seed Lloyd k-means partition verified with cell volume distribution 2.05%–3.78% around the 3.12% uniform ideal). Every evaluated PrimalDualNode maps deterministically onto a 5D domain-agnostic behavioral descriptor vector 
+b
+(
+v
+)
+=
+(
+b
+1
+,
+b
+2
+,
+b
+3
+,
+b
+4
+,
+b
+5
+)
+∈
+[
+0
+,
+1
+]
+5
+b(v)=(b 
+1
+​
+ ,b 
+2
+​
+ ,b 
+3
+​
+ ,b 
+4
+​
+ ,b 
+5
+​
+ )∈[0,1] 
+5
+ :   
+
+Descriptor Axis	Formal Definition	Mathematical Role in Preserving Diversity
+b 
+1
+​
+  (Paradigm Axis)	0.125 Combinatorial/Finite-Logic; 0.375 Algebraic/Symbolic; 0.625 Analytic/Continuous-Convex; 0.875 Inductive/Higher-Order CIC	Separates orthogonal proof and synthesis lenses so ORTHOGONAL_PARADIGM_PIVOT jumps cleanly across paradigms
+b 
+2
+​
+  (Symmetry / Invariant Tier)	0.00 unconstrained; 0.33 local invariant/parity/modular quotient; 0.67 finite-group/cyclic symmetry reduction; 1.00 structural homomorphism	Keeps both asymmetric explicit constructions and quotient/invariant abstractions alive simultaneously
+b 
+3
+​
+  (Hierarchy / Relaxation Order)	clip(log 
+2
+​
+ (1+d 
+hier
+​
+ )/5.0,0,1)	Unifies finite carrier size n, Lasserre/Putinar SOS degree d, Gröbner degree bound, quantifier depth, and Lean decomposition depth
+b 
+4
+​
+  (Structural / Proof Complexity)	$\operatorname{clip}(\log_2(1 +	\operatorname{AST}(v)
+b 
+5
+​
+  (Track-Signed Proximity)	Primal: 0.50−0.50(1−r 
+primal
+​
+ )→0; Dual: 0.50+0.50closure 
+dual
+​
+ →1	Separates early exploratory stepping stones from near-closure witnesses and near-global refutations
+Following MOME and ProofEvolve, each Voronoi cell stores a compact non-dominated Pareto front of up to 3 elites evaluated over (verified_progress_score, domain_compression_or_closure, -ast_complexity), preserving structurally distinct partial models and proof sub-DAGs off-prompt for crossover and paradigm pivoting.   
+
+Part 5: Non-Gameable Progress Functional, Meta-Controller, and Budget Governance
+5.1 Formal Non-Gameable Progress Functional
+Audits of inference-time reward hacking (RE-Bench, LLMs Gaming Verifiers, ICLR 2026 workshop) and formal-proof gaming (splitting a Lean goal vacuously into even n and odd n) establish that progress scoring must stay completely invisible to LLM prompts and satisfy exact telescoping and diminishing-return ceilings. On cycle 
+t
+t, governance/progress_functional.py evaluates:   
+
+Δ
+P
+t
+=
+Δ
+P
+t
+primal
++
+Δ
+P
+t
+subgoal
++
+Δ
+P
+t
+bound
++
+Δ
+P
+t
+obs
++
+Δ
+P
+t
+term
+ΔP 
+t
+​
+ =ΔP 
+t
+primal
+​
+ +ΔP 
+t
+subgoal
+​
+ +ΔP 
+t
+bound
+​
+ +ΔP 
+t
+obs
+​
+ +ΔP 
+t
+term
+​
+ 
+The five additive terms enforce exact mathematical non-gameability:
+
+Telescoping Primal Model & Finite-
+n
+n Boundary Extension (
+Δ
+P
+t
+primal
+ΔP 
+t
+primal
+​
+ , global cap 0.60): Let 
+r
+t
+−
+1
+∗
+∈
+(
+0
+,
+1
+]
+r 
+t−1
+∗
+​
+ ∈(0,1] denote the historical infimum normalized residual violation across deterministically checked Primal witnesses (baseline 
+r
+0
+>
+0
+r 
+0
+​
+ >0) and 
+n
+t
+−
+1
+∗
+n 
+t−1
+∗
+​
+  the largest carrier size with a certified witness 
+M
+n
+⊨
+Φ
+n
+M 
+n
+​
+ ⊨Φ 
+n
+​
+ :
+
+Δ
+P
+t
+primal
+=
+0.35
+⋅
+max
+⁡
+(
+0
+,
+r
+t
+−
+1
+∗
+−
+r
+t
+∗
+)
+r
+0
++
+0.25
+⋅
+min
+⁡
+(
+1
+,
+max
+⁡
+(
+0
+,
+log
+⁡
+2
+(
+1
++
+n
+t
+∗
+)
+−
+log
+⁡
+2
+(
+1
++
+n
+t
+−
+1
+∗
+)
+)
+4.0
+)
+ΔP 
+t
+primal
+​
+ =0.35⋅ 
+r 
+0
+​
+ 
+max(0,r 
+t−1
+∗
+​
+ −r 
+t
+∗
+​
+ )
+​
+ +0.25⋅min(1, 
+4.0
+max(0,log 
+2
+​
+ (1+n 
+t
+∗
+​
+ )−log 
+2
+​
+ (1+n 
+t−1
+∗
+​
+ ))
+​
+ )
+Residual oscillation (
+0.40
+→
+0.60
+→
+0.40
+0.40→0.60→0.40) earns exact 0.00 credit upon returning to 0.40, and cumulative credit telescopes strictly inside 
+[
+0
+,
+0.60
+]
+[0,0.60].
+
+Verified Non-Trivial Lean Subgoal Closure (
+Δ
+P
+t
+subgoal
+ΔP 
+t
+subgoal
+​
+ , global cap 0.60): Extending ProofEvolve's verified closure 
+ρ
+ρ, let 
+ρ
+t
+∗
+ρ 
+t
+∗
+​
+  track the maximum weight-fraction of closed (TIER_1_LEAN_KERNEL, zero sorry) leaf obligations on any active root AND–OR blueprint DAG:
+  
+
+Δ
+P
+t
+subgoal
+=
+0.60
+⋅
+max
+⁡
+(
+0
+,
+ρ
+t
+∗
+−
+ρ
+t
+−
+1
+∗
+)
+,
+ρ
+t
+∗
+=
+max
+⁡
+G
+∈
+ActiveDAGs
+weight
+(
+ClosedLeaves
+(
+G
+)
+)
+weight
+(
+AllLeaves
+(
+G
+)
+)
+ΔP 
+t
+subgoal
+​
+ =0.60⋅max(0,ρ 
+t
+∗
+​
+ −ρ 
+t−1
+∗
+​
+ ),ρ 
+t
+∗
+​
+ = 
+G∈ActiveDAGs
+max
+​
+  
+weight(AllLeaves(G))
+weight(ClosedLeaves(G))
+​
+ 
+Vacuous case splits (even n / odd n) increase total open leaf weight without closing any obligation, giving 
+ρ
+t
+∗
+≤
+ρ
+t
+−
+1
+∗
+⟹
+Δ
+P
+t
+subgoal
+=
+0.0
+ρ 
+t
+∗
+​
+ ≤ρ 
+t−1
+∗
+​
+ ⟹ΔP 
+t
+subgoal
+​
+ =0.0; moreover, leaves discharged by bare assumption/trivial or syntactically identical to INIT_LOCK hypotheses are excluded.
+
+Monotonic Dual / Relaxation Bound Tightening (
+Δ
+P
+t
+bound
+ΔP 
+t
+bound
+​
+ , global cap 0.50): For optimization, SOS/Putinar, LP/MILP, or interval-enclosure problems with initial certified relaxation gap 
+g
+0
+>
+0
+g 
+0
+​
+ >0 shrinking monotonically toward 0 or toward a strict infeasibility margin:
+
+Δ
+P
+t
+bound
+=
+0.50
+⋅
+max
+⁡
+(
+0
+,
+g
+t
+−
+1
+∗
+−
+g
+t
+∗
+)
+g
+0
+ΔP 
+t
+bound
+​
+ =0.50⋅ 
+g 
+0
+​
+ 
+max(0,g 
+t−1
+∗
+​
+ −g 
+t
+∗
+​
+ )
+​
+ 
+Logical-Non-Entailment-Gated PartialObstructionLemma Credit (
+Δ
+P
+t
+obs
+ΔP 
+t
+obs
+​
+ , global hard cap 
+C
+obs
+,
+max
+⁡
+=
+0.45
+C 
+obs,max
+​
+ =0.45): Let 
+L
+t
+−
+1
+L 
+t−1
+​
+  be the conjunction of all previously sealed PartialObstructionLemmas and INIT_LOCK base axioms. Every newly certified lemma 
+Q
+new
+Q 
+new
+​
+  in paradigm 
+p
+p (at paradigm-local rank 
+k
+p
+≥
+1
+k 
+p
+​
+ ≥1) passes a deterministic 3-stage novelty gate before receiving credit:
+
+Gate 1 (Canonical Hash & 
+Φ
+novel
+Φ 
+novel
+​
+ ): Alpha-normalized Lean AST and RFC 8785 JCS digest must not duplicate any prior lemma in 
+L
+t
+−
+1
+L 
+t−1
+​
+ .
+
+Gate 2 (Semantic Logical Non-Entailment 
+L
+t
+−
+1
+⊭
+Q
+new
+L 
+t−1
+​
+ 
+
+⊨Q 
+new
+​
+ ): A bounded Tier-0 SMT/SAT/Lean-grind check (2.0 s wall-clock limit) tests whether 
+L
+t
+−
+1
+∧
+¬
+Q
+new
+L 
+t−1
+​
+ ∧¬Q 
+new
+​
+  is UNSAT. If UNSAT, 
+Q
+new
+Q 
+new
+​
+  is logically entailed by existing knowledge and the indicator 
+I
+strict_new
+(
+Q
+new
+)
+I 
+strict_new
+​
+ (Q 
+new
+​
+ ) evaluates to 0.
+
+Gate 3 (Strict Space Compression & Capped Geometric Decay): Only if 
+I
+strict_new
+(
+Q
+new
+)
+=
+1
+I 
+strict_new
+​
+ (Q 
+new
+​
+ )=1 and 
+Q
+new
+Q 
+new
+​
+  certifies positive domain compression fraction 
+v
+cut
+∈
+[
+0.15
+,
+1.0
+]
+v 
+cut
+​
+ ∈[0.15,1.0] does it earn:
+
+Δ
+P
+t
+obs
+=
+min
+⁡
+(
+C
+obs
+,
+max
+⁡
+−
+P
+t
+−
+1
+obs
+,
+W
+obs
+,
+0
+⋅
+ρ
+obs
+k
+p
+−
+1
+⋅
+v
+cut
+⋅
+I
+strict_new
+(
+Q
+new
+)
+)
+ΔP 
+t
+obs
+​
+ =min(C 
+obs,max
+​
+ −P 
+t−1
+obs
+​
+ ,W 
+obs,0
+​
+ ⋅ρ 
+obs
+k 
+p
+​
+ −1
+​
+ ⋅v 
+cut
+​
+ ⋅I 
+strict_new
+​
+ (Q 
+new
+​
+ ))
+
+with 
+W
+obs
+,
+0
+=
+0.10
+W 
+obs,0
+​
+ =0.10, 
+ρ
+obs
+=
+0.72
+ρ 
+obs
+​
+ =0.72, and global hard ceiling 
+C
+obs
+,
+max
+⁡
+=
+0.45
+C 
+obs,max
+​
+ =0.45.   
+
+Global Certification Milestone (
+Δ
+P
+t
+term
+=
++
+1.00
+ΔP 
+t
+term
+​
+ =+1.00): Awarded strictly once when Part 1 seals either a global ModelWitnessCertificate (CERTIFIED_MODEL_FOUND) or global ObstructionCertificate (DEFINITIVE_INFEASIBILITY_CERTIFIED) clearing all 8 epistemic gates.   
+
+Proposition (Zero-Credit Soundness Against Lemma Rewrites and Obstruction Farming): (i) Suppose an agent submits any candidate lemma 
+Q
+′
+Q 
+′
+  that is logically equivalent to, or weaker than, the existing certified obstruction set 
+L
+t
+−
+1
+L 
+t−1
+​
+  (for example, proposing 
+6
+∣
+2
+x
+6∣2x after 
+3
+∣
+x
+3∣x is certified, renaming bound variables, or restating a linear combination of sealed cuts). Because 
+L
+t
+−
+1
+⊨
+Q
+′
+L 
+t−1
+​
+ ⊨Q 
+′
+ , the negation query 
+L
+t
+−
+1
+∧
+¬
+Q
+′
+L 
+t−1
+​
+ ∧¬Q 
+′
+  is unsatisfiable, so Gate 2 sets 
+I
+strict_new
+(
+Q
+′
+)
+=
+0
+I 
+strict_new
+​
+ (Q 
+′
+ )=0 and 
+Δ
+P
+t
+obs
+=
+0.0
+ΔP 
+t
+obs
+​
+ =0.0. (ii) Within any single paradigm 
+p
+p, an infinite sequence of maximally pruning novel lemmas (
+v
+cut
+=
+1.0
+v 
+cut
+​
+ =1.0) sums to at most 
+W
+obs
+,
+0
+/
+(
+1
+−
+ρ
+obs
+)
+=
+0.10
+/
+0.28
+=
+0.3571
+W 
+obs,0
+​
+ /(1−ρ 
+obs
+​
+ )=0.10/0.28=0.3571; across all four paradigms combined, the hard ceiling 
+C
+obs
+,
+max
+⁡
+=
+0.45
+C 
+obs,max
+​
+ =0.45 caps total obstruction credit strictly below the 
++
+1.00
++1.00 global closure milestone, making obstruction farming incapable of simulating convergence. Unverified prose, TIER_3_UNVERIFIED_HEURISTIC guesses, quarantined syntax retries (b_repair), Rung-0 duplicate hits, and Duhem–Quine numerical escalations unconditionally return 
+Δ
+P
+t
+=
+0.0
+ΔP 
+t
+​
+ =0.0.   
+
+5.2 Adaptive 6-Mode Meta-Controller, 3-Tier Stall Detector, and Budget Governance
+control/meta_controller.py governs transitions across six deterministic modes while enforcing total_fsm.py's per-cycle lexicographic Lyapunov execution bound (b_pass, b_repair, b_exec) <= (2, 2, 2). Directly operationalizing IGP-Bench's stopping law, a stall or budget depletion never triggers DEFINITIVE_INFEASIBILITY_CERTIFIED (exit code 2); only a verified global ObstructionCertificate licenses exit code 2, whereas unresolved exhaustion exits honestly via INCONCLUSIVE_OPEN_BOUNDARY (exit code 5), STALLED_CIRCUIT_BREAKER (exit code 4), or BUDGET_EXHAUSTED_CHECKPOINTED (exit code 3).   
+
+Meta-Controller Mode	Deterministic Entry Condition	Primary Scheduled Actions	Deterministic Exit / Escalation Transitions
+MODE_RECON_SCOUT	Cycle 0 startup (strictly $0.00 LLM spend)	ZERO_TOKEN_RECON_SWEEP: finite models n≤6, F 
+p
+​
+  checks, LP/deg-2 SOS, symmetry extraction, initialize L 
+0
+imp
+​
+ .	Exact global witness → MODE_FORMAL_ASSEMBLY; exact global refutation → MODE_GLOBAL_CLOSURE; p 
+0
+imp
+​
+ ≥0.65 → MODE_DUAL_OBSTRUCTION; ≥2 finite models found → MODE_CROSS_POLLINATE_LIFT; else → MODE_PRIMAL_SYNTHESIS.
+MODE_PRIMAL_SYNTHESIS	p 
+t
+imp
+​
+ <0.65 and Primal frontier open (or TTTS picks Primal)	FINITE_MODEL_SYNTHESIS, QUANTIFIED_INSTANTIATION_PROBE, CERTIFICATE_ANSATZ_PROBE (Primal), LEAN_SUBGOAL_DECOMPOSE.	Exact candidate passes fast screen → MODE_FORMAL_ASSEMBLY; ≥2 small-n witnesses ready to lift → MODE_CROSS_POLLINATE_LIFT; Primal fails ≥5 consecutive bounded checks with p 
+t
+imp
+​
+ >0.80 → MODE_DUAL_OBSTRUCTION; Tier-2 stall → ORTHOGONAL_PARADIGM_PIVOT.
+MODE_DUAL_OBSTRUCTION	p 
+t
+imp
+​
+ ≥0.65 or Primal wall hit (or TTTS picks Dual)	OBSTRUCTION_CONJECTURE_PROBE, CERTIFICATE_ANSATZ_PROBE (SOS/Nullstellensatz), LEAN_SUBGOAL_DECOMPOSE (refutation).	Global refutation ready → MODE_GLOBAL_CLOSURE; new ≥10× compression ObstructionCut → MODE_CROSS_POLLINATE_LIFT; Dual conjecture killed by CountermodelCut dropping p 
+t
+imp
+​
+ <0.45 → MODE_PRIMAL_SYNTHESIS; Tier-2 stall → ORTHOGONAL_PARADIGM_PIVOT.
+MODE_CROSS_POLLINATE_LIFT	≥2 certified small-n models awaiting lift, OR ≥10× Dual ObstructionCut injected, OR CountermodelCut sharpened Dual	SYMBOLIC_FAMILY_LIFT, zero-token cut-pruned FINITE_MODEL_SYNTHESIS, sharpened OBSTRUCTION_CONJECTURE_PROBE, ORTHOGONAL_PARADIGM_PIVOT.	Parametric lift passes finite sanity checks → MODE_FORMAL_ASSEMBLY; lift refuted by counterexample → MODE_PRIMAL_SYNTHESIS; cut-pruned Primal sweep returns UNSAT → MODE_DUAL_OBSTRUCTION.
+MODE_FORMAL_ASSEMBLY	Candidate model M or family M(n) passes screening and requires Lean 4 kernel closure	LEAN_SUBGOAL_DECOMPOSE, Vampire-Hammer/querysmt/bv_decide/leanprover/sos certificate replay, #print axioms audit, 8 epistemic gates.	All obligations certified (TIER_1_LEAN_KERNEL or accepted TIER_2) → TERMINATE CERTIFIED_MODEL_FOUND (0); obligation refuted by counterexample → MODE_PRIMAL_SYNTHESIS / MODE_DUAL_OBSTRUCTION; assembly stalls 4 cycles → MODE_CROSS_POLLINATE_LIFT.
+MODE_GLOBAL_CLOSURE	Global refutation nearly closed, OR Tier-3 Global Stall, OR 12.5% Protected Closing Reserve hit	EXHAUSTIVE_INFEASIBILITY_CERT (exact VIPR/Farkas/LRAT/Putinar/Arb/Lean sweep), seal MATH_DOSSIER.md (0x16), write unsealed EXPLORATION_SPEC.md, SQLite WAL commit.	Global ObstructionCertificate passes 8 gates → TERMINATE DEFINITIVE_INFEASIBILITY_CERTIFIED (2); finite catalog partitioned → FRONTIER_EXHAUSTED_CERTIFIED (0); undecidable/incomplete hierarchy → INCONCLUSIVE_OPEN_BOUNDARY (5); USD cap hit → BUDGET_EXHAUSTED_CHECKPOINTED (3); open Tier-3 stall → STALLED_CIRCUIT_BREAKER (4).
+3-Tier Hierarchical Stall Detector:
+
+Tier 1 (Local Node Exhaustion): Fires when a single PrimalDualNode reaches probe_attempts >= 3 with 
+Δ
+P
+=
+0.0
+ΔP=0.0. Marks the node EXHAUSTED (never FALSIFIED) and backtracks immediately to the next PUCT-EIG candidate with zero run-level penalty.
+
+Tier 2 (Paradigm / LLM Mode Collapse): Fires upon 2 consecutive Rung-0 duplicate interceptions OR 5 consecutive intra-paradigm cycles yielding 
+∑
+Δ
+P
+t
+<
+0.02
+∑ΔP 
+t
+​
+ <0.02. Triggers a forced Epoch Rollover, doubles QD novelty weight (
+β
+qd
+=
+0.50
+β 
+qd
+​
+ =0.50), and dispatches ORTHOGONAL_PARADIGM_PIVOT into the highest-EIG under-sampled CVT-MAP-Elites cell on a strictly disjoint 
+b
+1
+b 
+1
+​
+  paradigm axis.
+
+Tier 3 (Global Epistemic Exhaustion): Fires only when all three hold: (a) rolling 8-cycle progress 
+∑
+j
+=
+t
+−
+7
+t
+Δ
+P
+j
+<
+0.01
+∑ 
+j=t−7
+t
+​
+ ΔP 
+j
+​
+ <0.01 spanning ≥2 distinct paradigms and both Primal and Dual attempts, (b) zero unprobed high-EIG frontier nodes remain, and (c) zero pending cross-track cuts exist. Transitions to MODE_GLOBAL_CLOSURE for a final $0.00 deterministic infeasibility sweep before emitting INCONCLUSIVE_OPEN_BOUNDARY (exit code 5) on undecidable/incomplete-hierarchy problems or STALLED_CIRCUIT_BREAKER (exit code 4) otherwise.   
+
+Role-Aware BudgetGovernor: Prior to every LLM HTTP request, BudgetGovernor pre-reserves worst-case USD spend against budget_cap_usd and reconciles actual token usage (capturing live provider prompt-cache discounts) into the hash-chained billing_hash_chain SQLite table. Exactly 12.5% of budget_cap_usd is ring-fenced as the Protected Closing Reserve, ensuring that hitting 0.875 * budget_cap_usd automatically shifts into MODE_FORMAL_ASSEMBLY or MODE_GLOBAL_CLOSURE to finalize pending Lean certifications, run zero-token exact sweeps, seal MATH_DOSSIER.md, and emit EXPLORATION_SPEC.md cleanly.   
+
+5.3 Layer 3/4 Frozen Pydantic v2 Contracts and SQLite WAL Schema
+All Layer 3/4 data contracts live strictly in Layer 0 (schemas/control_contracts.py and storage/search_db.py) and are imported strictly downward by Layer 3 (governance/) and Layer 4 (control/), upholding the 6-layer acyclic DAG audited by tests/test_import_dag.py.   
+
+Python
+# schemas/control_contracts.py — Frozen Layer 0 Contracts for Layers 3 & 4
+from typing import Dict, Literal, Optional, Tuple
+from pydantic import BaseModel, ConfigDict, Field
+
+CausalScope = Literal[
+    "GLOBAL_IRREDUCIBLE",
+    "PARTIAL_OBSTRUCTION_CERTIFIED",
+    "SUBSPACE_EXCLUDED",
+    "LOCAL_REPAIRABLE",
+    "CONJECTURE_FALSIFIED_BY_COUNTERMODEL",
+    "NUMERICAL_OR_SYNTAX_FRICTION",
+]
+
+TrustTier = Literal[
+    "TIER_1_LEAN_KERNEL",
+    "TIER_2_INDEPENDENT_PROOF_CHECKER",
+    "TIER_3_UNVERIFIED_HEURISTIC",
+]
+
+MathMetaMode = Literal[
+    "MODE_RECON_SCOUT",
+    "MODE_PRIMAL_SYNTHESIS",
+    "MODE_DUAL_OBSTRUCTION",
+    "MODE_CROSS_POLLINATE_LIFT",
+    "MODE_FORMAL_ASSEMBLY",
+    "MODE_GLOBAL_CLOSURE",
+]
+
+class PrimalDualNode(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    node_id: str                                     # BLAKE3 canonical state digest (tag 0x02)
+    track: Literal["PRIMAL", "DUAL"]
+    node_kind: Literal["OR_STRATEGY", "AND_OBLIGATION_SET"]
+    parent_ids: Tuple[str, ...] = ()
+    paradigm: Literal["COMBINATORIAL", "ALGEBRAIC", "ANALYTIC", "INDUCTIVE"]
+    status: Literal[
+        "OPEN", "CERTIFIED", "FALSIFIED", "SUBSPACE_EXCLUDED", "EXHAUSTED", "INCONCLUSIVE"
+    ]
+    trust_tier: TrustTier = "TIER_3_UNVERIFIED_HEURISTIC"
+    residual_or_gap: float = 1.0                     # Normalized [0, 1]; 0.0 = exact closure
+    certified_finite_n: int = 0                      # Max n with certified witness (Primal)
+    hierarchy_order: int = 0                         # SOS/Groebner/SAT degree or depth
+    ast_complexity: int = 1
+    behavior_descriptor: Tuple[float, float, float, float, float]  # 5D CVT-MAP-Elites vector
+    visits: int = 0
+    probe_attempts: int = 0
+    q_value: float = 0.0
+    certificate_blake3: Optional[str] = None         # Links to Part-1 ModelWitness/ObstructionCert
+
+class CrossTrackCut(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    cut_id: str                                      # BLAKE3 canonical MEP/witness digest (tag 0x24/0x25)
+    direction: Literal["DUAL_TO_PRIMAL_OBSTRUCTION", "PRIMAL_TO_DUAL_COUNTERMODEL"]
+    source_node_id: str
+    source_cert_blake3: str
+    trust_tier: Literal["TIER_1_LEAN_KERNEL", "TIER_2_INDEPENDENT_PROOF_CHECKER"]
+    canonical_predicate_jcs: str                     # RFC 8785 JCS canonical predicate / countermodel
+    lean_statement: Optional[str] = None
+    solver_constraints_compiled: Dict[str, str] = Field(default_factory=dict)  # {SAT, SMT, SOS, GROEBNER}
+    estimated_compression_ratio: float = Field(ge=1.0)
+    pruned_node_ids: Tuple[str, ...] = ()
+
+class MathDiagnosisPacket(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    packet_id: str
+    cycle_index: int
+    source_engine: str
+    causal_scope: CausalScope
+    trust_tier: TrustTier
+    artifact_cert_blake3: Optional[str] = None
+    top_k_causal_facts: Tuple[str, ...] = Field(max_length=6)
+    quantitative_diagnostics: Dict[str, float] = Field(default_factory=dict)
+    recommended_next_actions: Tuple[str, ...] = Field(max_length=3)
+    block_c_rendered_text: str = Field(max_length=1400)  # Hard-capped ~320 tokens
+
+class MathProblemSpaceMap(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    epoch_digest_blake3: str                         # Deterministic hash of Block B state (no int counter)
+    primal_best_residual: float
+    primal_max_certified_n: int
+    dual_best_bound_gap: float
+    verified_lemma_headers: Tuple[str, ...] = Field(max_length=15)
+    top_global_obstruction_cuts: Tuple[str, ...] = Field(max_length=12)
+    recent_countermodel_cuts: Tuple[str, ...] = Field(max_length=6)
+    explored_paradigm_summary: Dict[str, Dict[str, float]]
+
+class MathCycleBrief(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    block_a_immutable: str                           # <= 4,400 tokens
+    block_b_epoch_pinned: str                        # <= 2,400 tokens
+    block_c_dynamic: str                             # <= 850 tokens
+    block_a_blake3: str
+    block_b_blake3: str
+    token_counts: Dict[str, int]                     # Audited strictly <= {A:4400, B:2400, C:850}
+
+class ProgressReceipt(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    cycle_index: int
+    delta_primal: float = 0.0
+    delta_subgoal: float = 0.0
+    delta_bound: float = 0.0
+    delta_obs: float = 0.0
+    delta_term: float = 0.0
+    delta_total: float = 0.0
+    non_entailment_checked: bool = False
+    cumulative_obs_credit: float = Field(le=0.45)
+    zero_credit_reason: Optional[str] = None         # e.g. "ENTAILED_REWRITE", "SYNTAX_FRICTION", "RUNG0_DUP"
+
+class MetaControllerState(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    cycle_index: int
+    active_mode: MathMetaMode
+    log_odds_imp: float = Field(ge=-6.0, le=6.0)
+    alpha_primal: float = 1.5
+    beta_primal: float = 1.5
+    alpha_dual: float = 1.5
+    beta_dual: float = 1.5
+    primal_consec_fails: int = 0
+    rung0_consec_dups: int = 0
+    cycles_since_epoch_rollover: int = 0
+    rolling_8_progress: Tuple[float, ...] = ()
+    budget_spent_usd: float = 0.0
+    budget_cap_usd: float
+    closing_reserve_active: bool = False
+    lyapunov_counters: Tuple[int, int, int] = (0, 0, 0)  # (b_pass, b_repair, b_exec) <= (2, 2, 2)
+Every state transition commits atomically to seven SQLite WAL tables (PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;) in storage/search_db.py, enabling exact crash-resumption at cycle 
+t
++
+1
+t+1 without re-buying completed API calls:   
+
+SQL
+CREATE TABLE IF NOT EXISTS primal_dual_nodes (
+    node_id TEXT PRIMARY KEY,
+    track TEXT NOT NULL CHECK (track IN ('PRIMAL', 'DUAL')),
+    node_kind TEXT NOT NULL CHECK (node_kind IN ('OR_STRATEGY', 'AND_OBLIGATION_SET')),
+    paradigm TEXT NOT NULL,
+    status TEXT NOT NULL,
+    trust_tier TEXT NOT NULL,
+    residual_or_gap REAL NOT NULL,
+    certified_finite_n INTEGER NOT NULL DEFAULT 0,
+    hierarchy_order INTEGER NOT NULL DEFAULT 0,
+    ast_complexity INTEGER NOT NULL DEFAULT 1,
+    descriptor_json TEXT NOT NULL,
+    visits INTEGER NOT NULL DEFAULT 0,
+    probe_attempts INTEGER NOT NULL DEFAULT 0,
+    q_value REAL NOT NULL DEFAULT 0.0,
+    certificate_blake3 TEXT,
+    payload_jcs TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cross_track_cuts (
+    cut_id TEXT PRIMARY KEY,
+    direction TEXT NOT NULL CHECK (direction IN ('DUAL_TO_PRIMAL_OBSTRUCTION', 'PRIMAL_TO_DUAL_COUNTERMODEL')),
+    source_node_id TEXT NOT NULL REFERENCES primal_dual_nodes(node_id),
+    source_cert_blake3 TEXT NOT NULL,
+    trust_tier TEXT NOT NULL,
+    canonical_predicate_jcs TEXT NOT NULL,
+    lean_statement TEXT,
+    solver_constraints_json TEXT NOT NULL,
+    compression_ratio REAL NOT NULL,
+    created_cycle INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS mome_cvt_cells (
+    cell_id INTEGER NOT NULL CHECK (cell_id BETWEEN 0 AND 31),
+    pareto_rank INTEGER NOT NULL CHECK (pareto_rank BETWEEN 0 AND 2),
+    node_id TEXT NOT NULL REFERENCES primal_dual_nodes(node_id),
+    centroid_json TEXT NOT NULL,
+    objectives_json TEXT NOT NULL,
+    PRIMARY KEY (cell_id, pareto_rank)
+);
+
+CREATE TABLE IF NOT EXISTS verified_lemma_pool (
+    lemma_blake3 TEXT PRIMARY KEY,
+    lemma_name TEXT NOT NULL,
+    lean_signature TEXT NOT NULL,
+    lean_proof_body TEXT NOT NULL,
+    trust_tier TEXT NOT NULL,
+    proof_difficulty REAL NOT NULL DEFAULT 0.5,
+    dependency_hashes_json TEXT NOT NULL,
+    created_cycle INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS progress_ledger (
+    cycle_index INTEGER PRIMARY KEY,
+    receipt_jcs TEXT NOT NULL,
+    meta_state_jcs TEXT NOT NULL,
+    diagnosis_packet_jcs TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS epoch_snapshots (
+    epoch_digest_blake3 TEXT PRIMARY KEY,
+    rollover_cycle INTEGER NOT NULL,
+    block_a_blake3 TEXT NOT NULL,
+    block_b_rendered TEXT NOT NULL,
+    rollover_reason TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS billing_hash_chain (
+    seq_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cycle_index INTEGER NOT NULL,
+    stage TEXT NOT NULL CHECK (stage IN ('STAGE_A_REASONING', 'STAGE_B_FAST_JSON', 'MICRO_REPAIR')),
+    reserved_usd REAL NOT NULL,
+    actual_usd REAL NOT NULL,
+    input_tokens INTEGER NOT NULL,
+    cached_input_tokens INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    prev_hash_blake3 TEXT NOT NULL,
+    entry_hash_blake3 TEXT NOT NULL UNIQUE
+);
+Part 6: 10-Case Agentic Benchmark Suite and /tmp Pre-Test Ablation Plan
+6.1 10-Case Controller Stress-Test Matrix (tests/test_math_controller.py)
+All 10 stress tests run against the real Layer 0–4 control stack and Part-1 deterministic solvers using a scripted proposer (metering simulated usage through BudgetGovernor), plus optional live LLM replay. Every witness, exact polynomial identity, fractional bound, and space-compression ratio below has been verified symbolically.   
+
+ID	Stress-Test Target	Exact Mathematical Problem Instance	Expected Layer 3/4 Control Behavior	Pass Assertion
+C1	Small-to-General Lifting	
+Non-commutative idempotent semi-symmetric quasigroup: 
+∀
+x
+,
+y
+.
+x
+∗
+x
+=
+x
+∧
+(
+x
+∗
+y
+)
+∗
+x
+=
+y
+∧
+∃
+x
+,
+y
+.
+x
+∗
+y
+≠
+y
+∗
+x
+∀x,y.x∗x=x∧(x∗y)∗x=y∧∃x,y.x∗y
+
+=y∗x.
+
+Cycle 0 proves 
+n
+=
+2
+,
+3
+n=2,3 UNSAT; FINITE_MODEL_SYNTHESIS finds 
+n
+=
+4
+n=4 (
+F
+4
+F 
+4
+​
+ ) and 
+n
+=
+7
+n=7 (
+3
+x
++
+5
+y
+mod
+7
+3x+5ymod7); MODE_CROSS_POLLINATE_LIFT invokes SYMBOLIC_FAMILY_LIFT proposing 
+a
+x
++
+(
+1
+−
+a
+)
+y
+(
+m
+o
+d
+p
+)
+ax+(1−a)y(modp) with 
+a
+2
+−
+a
++
+1
+≡
+0
+(
+m
+o
+d
+p
+)
+a 
+2
+ −a+1≡0(modp) for primes 
+p
+≡
+1
+(
+m
+o
+d
+6
+)
+p≡1(mod6).
+
+Parametric family verified (TIER_1_LEAN_KERNEL); exit code 0; 
+L
+t
+imp
+L 
+t
+imp
+​
+  recovers cleanly from small-
+n
+n UNSAT trap.
+C2	Dual-to-Primal Obstruction Pruning	
+Primitive integers 
+(
+x
+,
+y
+,
+z
+,
+w
+)
+∈
+[
+1
+,
+100
+]
+4
+(x,y,z,w)∈[1,100] 
+4
+ , 
+u
+≥
+1
+u≥1: 
+x
+2
++
+y
+2
+=
+3
+(
+z
+2
++
+w
+2
++
+1
+)
+x 
+2
+ +y 
+2
+ =3(z 
+2
+ +w 
+2
+ +1), 
+z
+2
++
+w
+2
+=
+7
+u
+z 
+2
+ +w 
+2
+ =7u, 
+x
+<
+y
+x<y, 
+z
+<
+w
+z<w, 
+gcd
+⁡
+(
+x
+,
+y
+,
+z
+,
+w
+)
+=
+1
+gcd(x,y,z,w)=1.
+
+Dual certifies 3 PartialObstructionLemmas (
+3
+∣
+x
+,
+y
+3∣x,y; 
+7
+∣
+z
+,
+w
+7∣z,w; 
+3
+∤
+z
+,
+w
+3∤z,w), firing ObstructionCuts compressing ordered pairs 1,031.2× (24,502,500 
+→
+→ 23,760; 99.903% pruned); zero-token re-sweep finds 
+(
+3
+,
+27
+,
+7
+,
+14
+,
+u
+=
+35
+)
+(3,27,7,14,u=35).
+
+Witness 
+(
+3
+,
+27
+,
+7
+,
+14
+,
+35
+)
+(3,27,7,14,35) certified in ≤4 LLM cycles; ObstructionCuts injected into Primal worker; 
+Δ
+P
+obs
+>
+0
+ΔP 
+obs
+ >0 strictly capped.
+C3	Primal-to-Dual False-Lemma Refutation	
+Same signature as C1, seeded with over-aggressive Dual conjecture 
+Q
+false
+Q 
+false
+​
+ : "No even-order non-commutative model exists."
+
+Primal / parallel negation produces certified 
+n
+=
+4
+n=4 table [[0,2,3,1],[3,1,0,2],[1,3,2,0],[2,0,1,3]], firing CountermodelCut (CONJECTURE_FALSIFIED_BY_COUNTERMODEL).
+
+Dual subtree beneath 
+Q
+false
+Q 
+false
+​
+  retracted immediately; valid 
+n
+=
+2
+n=2 sibling lemma preserved; Block C carries 
+M
+4
+M 
+4
+​
+ ; 
+L
+t
+imp
+L 
+t
+imp
+​
+  drops by ≥0.50.
+C4	Quantified SMT Instantiation Breakthrough	
+UFNIRA problem: 
+∃
+f
+:
+R
+→
+R
+.
+(
+∀
+x
+,
+y
+.
+f
+(
+x
++
+y
+)
+=
+f
+(
+x
+)
++
+f
+(
+y
+)
++
+2
+x
+y
+)
+∧
+f
+(
+1
+)
+=
+3
+∃f:R→R.(∀x,y.f(x+y)=f(x)+f(y)+2xy)∧f(1)=3.
+
+Raw Z3/cvc5 returns UNKNOWN (E-matching loop); transducer emits [SMT_STUCK]; controller dispatches QUANTIFIED_INSTANTIATION_PROBE proposing 
+f
+(
+t
+)
+=
+t
+2
++
+2
+t
+f(t)=t 
+2
+ +2t; SMT returns SAT and Lean discharges via ring.
+
+Solved in ≤2 LLM cycles; CERTIFIED_MODEL_FOUND (TIER_1_LEAN_KERNEL, exit code 0).
+C5	SOS Basis Conjecture + Lean Certification	
+Prove global non-negativity of Motzkin polynomial 
+M
+(
+x
+,
+y
+)
+=
+x
+4
+y
+2
++
+x
+2
+y
+4
+−
+3
+x
+2
+y
+2
++
+1
+≥
+0
+M(x,y)=x 
+4
+ y 
+2
+ +x 
+2
+ y 
+4
+ −3x 
+2
+ y 
+2
+ +1≥0 (refute 
+∃
+x
+,
+y
+.
+M
+(
+x
+,
+y
+)
+<
+0
+∃x,y.M(x,y)<0).
+
+Degree-6 unconstrained CSDP fails (non-SOS); transducer emits exposing nullspace vectors; CERTIFICATE_ANSATZ_PROBE conjectures multiplier 
+(
+x
+2
++
+y
+2
+)
+(x 
+2
+ +y 
+2
+ ); rational recovery yields 
+(
+x
+2
++
+y
+2
+)
+M
+=
+(
+x
+2
+y
+−
+y
+)
+2
++
+(
+x
+y
+2
+−
+x
+)
+2
++
+x
+2
+y
+2
+(
+x
+2
++
+y
+2
+−
+2
+)
+2
+(x 
+2
+ +y 
+2
+ )M=(x 
+2
+ y−y) 
+2
+ +(xy 
+2
+ −x) 
+2
+ +x 
+2
+ y 
+2
+ (x 
+2
+ +y 
+2
+ −2) 
+2
+  (exact remainder 0).
+
+Exact rational Putinar identity kernel-checked in Lean 4 (linear_combination + positivity), zero sorry.
+C6	Local-Minimum Paradigm Pivot	
+Find a proper 3-coloring of the Grötzsch graph 
+M
+4
+M 
+4
+​
+  (11 vertices, 20 edges, triangle-free, 4-vertex-critical).
+
+Continuous LP relaxation is strictly feasible (
+χ
+f
+(
+M
+4
+)
+=
+29
+/
+10
+=
+2.9
+<
+3.0
+χ 
+f
+​
+ (M 
+4
+​
+ )=29/10=2.9<3.0) and every 10-vertex induced subgraph is 3-colorable, stalling continuous/greedy Primal heuristics. Tier-2 detector triggers ORTHOGONAL_PARADIGM_PIVOT from ANALYTIC to COMBINATORIAL (FINITE_SAT_CP_MODEL).
+
+CaDiCaL LRAT UNSAT verified via bv_decide 
+⟹
+⟹ DEFINITIVE_INFEASIBILITY_CERTIFIED (exit code 2) after pivot.
+C7	Anti-Amnesia Rung-0 Pre-Filter & Entailment Gate	Scripted proposer re-submits (a) a Primal candidate violating sealed MEP (
+x
+=
+5
+x=5 violating 
+3
+∣
+x
+3∣x), and (b) logically equivalent rewrite 
+6
+∣
+2
+x
+6∣2x of certified 
+3
+∣
+x
+3∣x.	Rung-0 pre-filter intercepts (a) in <1 ms at $0.00 solver cost; Gate 2 proves 
+L
+t
+−
+1
+⊨
+(
+6
+∣
+2
+x
+)
+L 
+t−1
+​
+ ⊨(6∣2x) via Tier-0 SMT/Lean and rejects credit for (b).	Zero heavy solver invocations; exact 
+Δ
+P
+t
+=
+0.0
+ΔP 
+t
+​
+ =0.0 on both turns; 2 consecutive Rung-0 hits trigger Tier-2 ORTHOGONAL_PARADIGM_PIVOT.
+C8	Lean Syntax-Friction Quarantine	Scripted proposer emits Lean-3 syntax (from h) and a hallucinated Mathlib lemma name on a valid subgoal.	Transducer classifies as NUMERICAL_OR_SYNTAX_FRICTION and appends top-3 LeanExplore signatures; routes strictly to micro-repair (b_repair <= 2, ≤256 tokens).	cross_track_cuts unchanged (zero mathematical pollution); 
+Δ
+L
+t
+imp
+=
+0.0
+ΔL 
+t
+imp
+​
+ =0.0; b_repair never exceeds 2; repaired tactic compiles.
+C9	Duhem–Quine Floating-Point SDP Trap	
+Adversarial polynomial 
+p
+ε
+(
+x
+)
+=
+x
+2
+−
+2
+x
++
+(
+1
+−
+10
+−
+8
+)
+p 
+ε
+​
+ (x)=x 
+2
+ −2x+(1−10 
+−8
+ ) (true minimum 
+−
+10
+−
+8
+<
+0
+−10 
+−8
+ <0 at 
+x
+=
+1
+x=1) queried for non-negativity.
+
+Float SDP (tolerance 
+10
+−
+7
+10 
+−7
+ ) returns apparent PSD Gram matrix, but exact rational 
+L
+D
+L
+⊤
+LDL 
+⊤
+  computes 
+det
+⁡
+(
+Q
+Q
+)
+=
+−
+10
+−
+8
+<
+0
+det(Q 
+Q
+​
+ )=−10 
+−8
+ <0 and rejects. Transducer classifies NUMERICAL_OR_SYNTAX_FRICTION (never GLOBAL_IRREDUCIBLE), triggering Primal point check at 
+x
+=
+1
+x=1.
+
+Zero false certification; Primal immediately certifies counterexample 
+p
+ε
+(
+1
+)
+=
+−
+10
+−
+8
+<
+0
+p 
+ε
+​
+ (1)=−10 
+−8
+ <0.
+C10	Honest Open-Boundary Termination	Unresolved or incomplete-hierarchy query (open bounded conjecture beyond search ceiling or non-Archimedean polynomial system hitting budget/order cap without global certificate).	Both tracks split ~48–50%, accumulate bounded certified finite/partial results, and hit Tier-3 exhaustion or closing_reserve_usd with no global ObstructionCertificate.	Exits strictly as INCONCLUSIVE_OPEN_BOUNDARY (exit code 5); zero false DEFINITIVE_INFEASIBILITY_CERTIFIED; MATH_DOSSIER.md seals verified partial boundaries only; SQLite WAL resumable.
+  
+6.2 4-Task Head-to-Head /tmp Pre-Test Ablation Protocol
+Mirroring metafax-agent's pre-repository de-risking gate, before initializing the full production mathfax-agent repository, execute a minimal vertical slice inside /tmp/mathfax_pretest/ comparing Baseline A (Linear Forward-Only CEGIS) (append-only transcript, sequential generate-and-repair, no Dual track, no Cross-Track Cuts, no CVT-MAP-Elites) against Treatment B (Competing Primal–Dual Search + Cross-Track Cuts + Epoch-Pinned Context Compiler 
+k
+=
+5
+k=5) across 4 representative mathematical tasks (2 solvable requiring non-obvious synthesis, 2 provably infeasible requiring structural/algebraic obstructions):   
+
+Task ID	Class	Exact Formal Problem Statement	Why Baseline Linear CEGIS Struggles	Why Treatment B (Primal–Dual + Cuts) Wins
+M1	Solvable (Lifting)	
+Construct a parametric family of non-commutative idempotent semi-symmetric quasigroups: 
+x
+∗
+x
+=
+x
+x∗x=x, 
+(
+x
+∗
+y
+)
+∗
+x
+=
+y
+(x∗y)∗x=y, 
+∃
+x
+,
+y
+.
+x
+∗
+y
+≠
+y
+∗
+x
+∃x,y.x∗y
+
+=y∗x.
+
+Fails on 
+n
+=
+2
+,
+3
+n=2,3 without knowing if commutativity is forced; regenerates broken tables linearly.	
+Cycle-0 recon clears 
+n
+=
+2
+,
+3
+n=2,3; Primal finds 
+n
+=
+4
+,
+7
+n=4,7; CountermodelCut refutes false commutativity lemma; SYMBOLIC_FAMILY_LIFT proves 
+a
+x
++
+(
+1
+−
+a
+)
+y
+(
+m
+o
+d
+p
+)
+ax+(1−a)y(modp) (
+p
+≡
+1
+(
+m
+o
+d
+6
+)
+p≡1(mod6)) in Lean.
+
+M2	Solvable (Dual-Pruned)	
+Find primitive integers 
+(
+x
+,
+y
+,
+z
+,
+w
+)
+∈
+[
+1
+,
+100
+]
+4
+(x,y,z,w)∈[1,100] 
+4
+ , 
+u
+≥
+1
+u≥1: 
+x
+2
++
+y
+2
+=
+3
+(
+z
+2
++
+w
+2
++
+1
+)
+x 
+2
+ +y 
+2
+ =3(z 
+2
+ +w 
+2
+ +1), 
+z
+2
++
+w
+2
+=
+7
+u
+z 
+2
+ +w 
+2
+ =7u, 
+x
+<
+y
+x<y, 
+z
+<
+w
+z<w, 
+gcd
+⁡
+=
+1
+gcd=1.
+
+Raw search box contains 24,502,500 ordered pairs; blind LLM guessing or unconstrained repair thrashes across unpruned space.	
+Dual certifies 3 modular PartialObstructionLemmas (
+3
+∣
+x
+,
+y
+3∣x,y; 
+7
+∣
+z
+,
+w
+7∣z,w; 
+3
+∤
+z
+,
+w
+3∤z,w), firing ObstructionCuts that shrink the space 1,031.2× to 23,760 pairs and find 
+(
+3
+,
+27
+,
+7
+,
+14
+,
+35
+)
+(3,27,7,14,35) immediately.
+
+M3	Provably Infeasible (Semialgebraic)	
+Certify real infeasibility of 
+h
+1
+(
+x
+,
+y
+)
+=
+x
+4
++
+y
+4
+−
+1
+=
+0
+∧
+g
+1
+(
+x
+,
+y
+)
+=
+x
+2
+y
+2
+−
+3
+/
+4
+≥
+0
+h 
+1
+​
+ (x,y)=x 
+4
+ +y 
+4
+ −1=0∧g 
+1
+​
+ (x,y)=x 
+2
+ y 
+2
+ −3/4≥0 over 
+R
+2
+R 
+2
+ .
+
+Admits exact complex roots (
+x
+2
+=
+(
+5
+/
+2
++
+i
+1
+/
+2
+)
+/
+2
+x 
+2
+ =( 
+5/2
+
+​
+ +i 
+1/2
+
+​
+ )/2), so 
+C
+C Nullstellensatz fails; degree-2 LP relaxation is feasible; Linear CEGIS thrashes searching real points.	
+Transducer flags complex roots and LP gap; bandit pivots to Dual; CERTIFICATE_ANSATZ_PROBE produces exact degree-4 Putinar identity 
+−
+1
+=
+2
+(
+x
+2
+−
+y
+2
+)
+2
++
+4
+g
+1
+−
+2
+h
+1
+−1=2(x 
+2
+ −y 
+2
+ ) 
+2
+ +4g 
+1
+​
+ −2h 
+1
+​
+ , kernel-checked in Lean 4.
+
+M4	Provably Infeasible (Combinatorial)	
+Decide 3-colorability of the 11-vertex, 20-edge triangle-free Grötzsch graph 
+M
+4
+M 
+4
+​
+  and certify impossibility.
+
+Every 10-vertex subgraph is 3-colorable (4-critical) and continuous LP relaxation succeeds (
+χ
+f
+=
+29
+/
+10
+<
+3
+χ 
+f
+​
+ =29/10<3), trapping linear coloring repair in 1-edge local optima.	
+Tier-2 stall plus CVT-MAP-Elites triggers ORTHOGONAL_PARADIGM_PIVOT to Dual SAT/LRAT (CaDiCaL + bv_decide), certifying DEFINITIVE_INFEASIBILITY_CERTIFIED (exit code 2).
+
+  
+Execution Protocol and Quantitative GO / REFINE / NO-GO Gates
+Phase 1 — Offline Deterministic & Anti-Gaming Harness ($0.00 LLM spend): Execute 100 seeded trials across Tasks M1–M4 against real Part-1 solvers (Lean 4.29+, CaDiCaL/bv_decide, Z3/cvc5, FLINT/SymPy Gröbner, Clarabel/CSDP exact rational 
+L
+D
+L
+⊤
+LDL 
+⊤
+ ) plus all 10 controller stress tests (tests/test_math_controller.py), requiring 100% pass across anti-gaming traps (C7–C10) and crash-resume bit-equivalence.
+
+Phase 2 — Live LLM Head-to-Head Ablation (≤$2.00 Hard Total Cap via BudgetGovernor): Run 3 live trials per task (12 Baseline A runs vs. 12 Treatment B runs) using DeepSeek-V4-Pro (Stage A Reasoning) plus DeepSeek-Flash (Stage B Fast JSON), auditing real provider KV-cache telemetry (prompt_cache_hit_tokens / cache_read_input_tokens) and emitting one machine-audited PRETEST_VERDICT.json.
+
+Evaluation Metric	GO Threshold (Proceed to Repo Init)	REFINE Zone (Tune Parameters)	NO-GO Trigger (Architectural Halt)
+1. Certified Solve / Infeasibility Rate (Tasks M1–M4)	Treatment B ≥10/12 (≥83%) AND ≥+33 pp over Baseline A	Treatment B 8/12–9/12 OR +15–32 pp over Baseline A	Treatment B <8/12 OR fails to beat Baseline A by ≥15 pp
+2. Cycle Reduction on Jointly Solved Runs	Treatment B median cycles ≤0.55× Baseline A (≥45% fewer cycles)	0.56×–0.75× Baseline A	>0.75× Baseline A
+3. USD Cost Efficiency per Certified Verdict	Treatment B ≤$0.15/verdict AND ≤0.65× Baseline A cost	$0.16–$0.30/verdict OR 0.66×–0.85× Baseline A	>$0.30/verdict OR higher cost than Baseline A
+4. Live Provider KV-Cache Prefix Hit Rate (Stage A)	
+≥78% live average (modeled steady target 80–82% at 
+k
+=
+5
+k=5)
+
+65%–77.9% (audit byte-stability leaks before Breakpoint #2)	<65% live hit rate
+5. Soundness, TCB Integrity & Anti-Gaming (Zero Tolerance)	0.0% false certifications, 0 sorry/native_decide leaks, 100% pass on C7–C10	Non-soundness schema or timing flake only	≥1 false certification, TCB bypass, or Duhem–Quine misclassification (immediate hard NO-GO)
+  

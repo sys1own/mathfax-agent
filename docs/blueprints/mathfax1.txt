@@ -1,0 +1,2341 @@
+Master Architecture Blueprint for mathfax-agent (Part 1): Verification Core, Canonical Math IR, Stratified Proof-Carrying Solver Stack, and Infeasibility Certificate Taxonomy
+Building a universal mathematical structure synthesizer and infeasibility certifier on top of the -fax engineering stack requires inverting the architecture's Layer 2 trust anchor. Rather than hardcoding domain evaluators into a monolithic Rust runtime—which cannot cover open-ended mathematical signatures without violating TCB minimalism and parity—mathfax-agent commits to a Proof-Carrying Primal–Dual Kernel + Stratified Solver Portfolio: a minimal, universal proof-checking kernel (Lean 4.33+ Calculus of Inductive Constructions, reinforced by inert export replay across independent kernels) backed by eight orthogonal, OS-sandboxed external solver engines that act strictly as untrusted witness and certificate generators. Under this design, an estimated 65–75% of the proven -fax foundation—the 6-layer acyclic import DAG, crash-resumable SQLite WAL state, RFC 8785 UTF-16 JCS canonicalization, 1-byte domain-separated BLAKE3 commitments, FROZEN_CORE.lock, zero-eval subprocess sandboxes, worst-case pre-reserved BudgetGovernor, and the Two-Document Trust Wall separating BLAKE3-sealed MATH_DOSSIER.md from unsealed EXPLORATION_SPEC.md—transfers directly, while Layer 2 and consistency/ are rebuilt around formal proof reconstruction, autoformalization anti-drift locks, and fail-closed epistemic trichotomy.   
+
+Three decisive 2025–2026 empirical realities shape the Trusted Computing Base (TCB) of this blueprint as of late 2026. First, no single proof-assistant kernel is immune to adversarial AI exploits: in July 2026, a sorry-free, axiom-free forged disproof of the Collatz conjecture bypassed Lean 4's C++ kernel (and an unpatched independent Rust kernel) via a nested-inductive phantom-parameter bug (#14576, patched the same day in Lean v4.32.2 and hardened further in v4.33.0), while a 2026 Phrack security disclosure obtained seven CVEs for previously reported kernel soundness defects across Lean 4 and Rocq. Accordingly, mathfax-agent forbids native_decide and in-process environment checks in its highest trust tier, requiring cold-process SafeVerify and Comparator inert export replay (lake check --paranoid across independent kernels including nanoda) before sealing any TIER_1_LEAN_KERNEL verdict. Second, autoformalization semantic drift has overtaken proof search as the primary source of false certifications: corpus-wide Lean 4 static audits across 13 benchmark variants (~10,000 problems) in 2026 surfaced 4,833 defects caused by Nat subtraction truncation, x / 0 = 0 totalization, missing domain guards, and vacuous hypotheses. Third, solver-to-Lean proof reconstruction remains highly asymmetric across theories—direct replay (lean-smt) verifies 71% of supported SMT-LIB proofs overall yet drops to 1.1% on Mathlib Nat theorems where hint-based querysmt reaches 27.3%—making a transparent three-tier trust stratification (TIER_1_LEAN_KERNEL, TIER_2_INDEPENDENT_PROOF_CHECKER, TIER_3_UNVERIFIED_HEURISTIC) mandatory so that externally checked proofs (such as CakeML/HOL4-verified LRAT/VIPR or Arb enclosures) never masquerade as Lean-kernel theorems and incomplete searches always fail closed to INCONCLUSIVE_OPEN_BOUNDARY.   
+
+Part 1: 2024–2026 Frontier Survey of Universal Proof-Carrying Verification and Certificate Reconstruction
+1.1 Lean 4 as a Universal Proof-Checking Kernel (v4.22–v4.37 and Mathlib 2026)
+Between August 2025 and December 2026, Lean 4 matured from an interactive proof assistant dependent on bespoke tactics into an industrial proof-checking kernel with native SMT-inspired automation and markedly improved resource efficiency. In 2025, Lean replaced its legacy C++ bootstrap compiler with a self-hosted compiler implemented in Lean, narrowing the C/C++ trusted core strictly to the kernel and runtime. Concurrently, Lean's new module system, bundled shake import minimizer, and parallel elaboration halved peak memory required to open all of Mathlib from 6 GB to 3 GB and cut build instruction counts by 10% even as Mathlib grew 44% larger than in January 2025. Stable releases across this window progressed rapidly from v4.22.0 (August 2025) through v4.27.0 (January 2026), v4.29.1, v4.31.0, v4.32.2 (July 28, 2026 security release), v4.33.0 (August 10, 2026), v4.36.0 (November 16, 2026), and v4.37.0.   
+
+Inside this late-2026 Lean 4 and Mathlib ecosystem, five internal proof-automation pillars define the native verification envelope of mathfax-agent. First, the grind tactic—introduced in v4.22.0 and deployed over 5,000 times across Mathlib by mid-2026—functions as an SMT-inspired "virtual whiteboard" operating natively inside Dependent Type Theory (DTT) with zero first-order translation gap and ordinary kernel-checkable proof terms. Its cooperating engines combine congruence closure (augmented with function-valued congruence closure funCC in v4.27.0 for higher-order and partially applied functions), E-matching, constraint propagation, and guided case analysis with typeclass-parameterized satellite solvers: cutsat (linear integer arithmetic over ToInt, including Int, Int32, and BitVec), linarith (ordered IntModule and ordered rings with built-in rational counterexample synthesis), commutative rings via Gröbner bases (wired to PowIdentity in v4.31.0 and exposed via the grobner wrapper), basic field numeral division, and associativity-commutativity (AC). Its documented operational limits are elaborator overhead on deep goals, sensitivity to surrounding local hypotheses and normalizer rewrites, and lack of nonlinear real inequality or large combinatorial SAT search.   
+
+Second, bv_decide (OOPSLA 2025, incorporating the upstreamed LeanSAT infrastructure into Std.Sat) combines a Lean-verified bit-blaster and And-Inverter Graph (AIG) encoder with external CaDiCaL SAT solving and a Lean-verified LRAT proof checker, broadened in 2025–2026 to cover enums, structures, and uninterpreted functions (v4.36.0). Crucially for TCB accounting, however, bv_decide executes its verified reflection checker in compiled native code rather than inside the kernel, emitting a native axiom (restructured into per-use ._native.* axioms in Lean 4.29+) that expands the TCB to Lean's compiler, runtime, and every reachable @[implemented_by] or @[extern] annotation. Third, omega delivers fast, pure-kernel linear integer and natural arithmetic without native-compiler trust, while aesop furnishes extensible best-first tableau search that serves as the normalization backbone of LeanHammer. Fourth, Mathlib's polyrith tactic computes ideal cofactors by invoking external SageMath and reconstructing a linear_combination proof in Lean; because relying on an external SageMath service violates offline hermeticity, mathfax-agent replaces polyrith with native grind/grobner plus 2026 Mathlib Gröbner-basis theory (MvPolynomial σ R, Buchberger's criterion, and unique reduced Gröbner bases) paired with local exact cofactor generation.   
+
+Fifth, leanprover/sos (v0.1.0 May 2026 through v0.2.4 August 2026, Apache-2.0) brings Harrison's sum-of-squares nonlinear real arithmetic procedure directly into Lean 4. On a by sos goal, the tactic reifies real polynomial constraints into Putinar form (
+p
+=
+σ
+0
++
+∑
+i
+σ
+i
+g
+i
+p=σ 
+0
+​
+ +∑ 
+i
+​
+ σ 
+i
+​
+ g 
+i
+​
+ , encoding infeasibility via target 
+−
+1
+−1), solves an SDP via csdp-ffi, rounds the floating-point Gram matrix along Harrison's denominator schedule (integers 1–31, then powers of two 
+2
+5
+2 
+5
+  through 
+2
+66
+2 
+66
+ , capped by maxRoundingDenomLog2 = 66), factors via exact rational 
+L
+D
+L
+⊤
+LDL 
+⊤
+  and Lagrange four-square decomposition into weighted squares 
+∑
+i
+c
+i
+p
+i
+2
+∑ 
+i
+​
+ c 
+i
+​
+ p 
+i
+2
+​
+  (
+c
+i
+∈
+Q
+≥
+0
+c 
+i
+​
+ ∈Q 
+≥0
+​
+ ), and verifies Certificate.checks strictly via decide +kernel—so accepted proofs trust neither CSDP nor the Lean compiler. Its documented v0.2.4 boundaries are equally sharp: rational coefficients only (algebraic-extension witnesses such as 
+2
+2
+
+​
+  remain unsupported, open issue #57), a single fixed relaxation degree by default (no automatic hierarchy escalation), opt-in power refutation with facial reduction for non-SOS nonnegative polynomials like Motzkin (susceptible to monomial blowup and 
+O
+(
+coeff
+i
+)
+O(coeff 
+i
+ ) CSDP scaling degradation), and transitive BLAS/LAPACK/Fortran linking friction inherited from CSDP's EPL-1.0 library.   
+
+Kernel soundness discipline in 2026 requires defense-in-depth beyond lake build. Standard Lean 4 mathematics allows exactly three foundational axioms: propext, Classical.choice, and Quot.sound. Relying solely on normal compilation fails against AI-generated proofs because sorry produces a warning rather than an error, metaprograms can inject unchecked constants into an environment, debug.skipKernelTC disables kernel checking, and native_decide introduces compiler-trusted axioms. Tomar's NativeTrust study (October 2026) showed that 98.2% of 52,821 native facts across 16 public Lean packages (68.5% outside the three largest packages) can be eliminated and re-proved directly via decide +kernel. Worse, as the July 2026 #14576 nested-inductive exploit and subsequent v4.33.0 hardening PRs (#14498–#14633) demonstrated, AI systems can exploit implementation bugs inside a single kernel—and an unpatched independent checker (nanoda) initially accepted the same forged proof. Consequently, mathfax-agent adopts the Lean FRO's 2026 gold standard for top-tier certification: sandboxed compilation (landrun Linux Landlock isolation), inert proof-term export (lean4export, ensuring zero tactic or metaprogram execution during checking), and replay through Comparator and lake check --paranoid across multiple independent kernels (official C++ kernel, nanoda, lean4lean, con-leche/con-ron).   
+
+1.2 External Solver-to-Lean Proof Reconstruction Bridges (2025–2026)
+External SAT, SMT, ATP, CAS, SDP, and MILP engines deliver indispensable search power, yet empirical fuzzing confirms they cannot sit inside the TCB: the Once4All campaign uncovered 43 confirmed bugs in Z3 4.14.0 and cvc5 1.2.1 (40 fixed), while 2026 security exhibits demonstrated Z3 returning unsat on satisfiable nonlinear real arithmetic and cvc5 returning unsat on satisfiable floating-point constraints. Every external solver in mathfax-agent therefore operates strictly as an untrusted certificate producer whose artifacts cross a verified reconstruction or independent-checking boundary.   
+
+Solver Family	Primary External Tools (2025–2026)	Lean 4 Bridge & Independent Checkers	Empirical Coverage & Overhead	Known Failure Modes & Soundness Boundaries
+SAT & Pseudo-Boolean	
+CaDiCaL 3.1.0 (MIT), Kissat 4.0.4 (MIT), RoundingSat + VeriPB
+
+bv_decide (upstreamed LeanSAT / Std.Sat LRAT); PBLean / LeanCSP (pb-catcher for VeriPB); cake_lpr (CakeML/HOL4)
+
+CaDiCaL emits native LRAT directly; LeanCSP certifies Schur 
+S
+(
+2
+)
+=
+4
+S(2)=4, 
+S
+(
+3
+)
+=
+13
+S(3)=13, and 
+S
+(
+4
+)
+≥
+44
+S(4)≥44 end-to-end in Lean.
+
+bv_decide adds native compiled-reflection axiom unless kernel-checked; external DRAT/DPR elaborator bugs (e.g., dpr-trim dropping minus signs at 64 KiB line boundaries); gigabyte proofs stall decide +kernel.
+
+SMT (Direct Replay)	
+cvc5 1.2–1.4.2 (BSD-3-Clause) outputting CPC / Alethe
+
+lean-smt (CAV 2025; CPP 2026 NRA/NTA; FMCAD 2026 QF_FF); Ethos (IJCAR 2026); Carcara (Rust, Apache-2.0)
+
+lean-smt verifies 71% (15,271) of supported cvc5 CPC proofs vs. 98% for Ethos; <1 s on 98% of replayed benchmarks, <5 s on remaining 2%; 63.0% (247/392) on QF_FF vs. 100% in Carcara.
+
+Proof holes in arrays/bitvectors/quantifiers; Lean empty-type vs. SMT non-empty sort mismatch; drops to 1.1% on Mathlib Nat theorems; Ethos verifies rule adherence, not rule soundness.
+
+SMT (Hint-Based / Extensible)	
+cvc5 1.2–1.4.2 + lean-auto (CAV 2025)
+
+querysmt (TACAS 2026: cvc5 hints 
+→
+→ grind + duper); crush (2026: defunctionalization + Alethe)
+
+querysmt closes 40.8% Int, 27.3% Nat, 16.4% List as standalone cvc5-free scripts; crush reconstructs 91.9% (693/754 VCs) vs. grind 85.0%.
+
+Reconstruction fails if duper cannot close the propositional skeleton or grind fails an individual theory hint; suggested scripts can remain verbose.
+
+First-Order / HOL ATP	
+Vampire 5.0/5.1 (BSD-3-Clause), Zipperposition 2.1 (BSD-2-Clause)
+
+Lean-on-Vampire (ITP 2026) & Vampire-Hammer (Oct 2026); LeanHammer (Duper + Aesop, ICLR 2026)
+
+Vampire-Hammer uniquely solves 21,158/196,083 Mathlib goals in 10 s; LeanHammer solves 31.9% on Mathlib-test (33.3% with HammerRank, 37.1% union; mean 6.6 s) and 20.7% on miniCTX-v2.
+
+Lean-on-Vampire currently centers on mono-sorted FOL=; AC-superposition and multi-sorted/HOL reconstruction remain partial; AVATAR SAT splits default to bv_decide.
+
+Finite Models & Counterexamples	
+Vampire finite-model builder, CaDiCaL SAT, Z3 4.15–4.16, Rózsa (Python)
+
+Rózsa (Oct 2026); Lean Disprove (ICML 2026); lean-countermodel (Checker.lean reflective evaluator, 2026)
+
+Rózsa: 199/200 (99.5%) on SAIR equational suite; Lean Disprove: 15/15 false targets certified, 0 false refutations; lean-countermodel avoids Lean's ~20k-decl recursion limit via packed Fin n tables.
+
+Rózsa reaches only 17.9% on finite/general boundary cases needing infinite counterexamples; TPTP frontend parser drop bug caused 8 withdrawn certificates in lean-countermodel prior to audit; Mace4 is GPLv2.
+
+Computer Algebra, SOS & Intervals	
+FLINT 3.x / Arb (LGPL-2.1+), Clarabel.rs (Apache-2.0), CSDP (EPL-1.0), SCIP 10.0 + SoPlex 8.0 (Apache-2.0)
+
+leanprover/sos (decide +kernel); LeanCert (Apache-2.0); TorchLean interval/Arb boundary; CakeML/HOL4 VIPR checker
+
+leanprover/sos verifies Putinar certificates purely in kernel; LeanCert anchors 39,691-LoC Banach radii-polynomial ODE proofs; SCIP 10.0 exact mode logs rational VIPR.
+
+Float SDP tolerance masks negative eigenvalues; C++ viprchk accepted forged certificates (use CakeML/HOL4 checker); Singular/Macaulay2/msolve are GPL.
+
+  
+The stark asymmetry across SMT-to-Lean proof reconstruction strategies is quantified directly by the TACAS 2026 querysmt benchmark across Lean Int, Nat, and List theories.   
+
+
+Two architectural design rules follow immediately from these empirical results. First, combining grind, querysmt, and lean-smt is complementary rather than redundant: querysmt outperforms direct replay by 26.2 percentage points on Nat (27.3% vs. 1.1%) because grind's native cutsat/linarith solvers discharge theory lemmas without translating every Nat coercion through fine-grained CPC steps, whereas lean-smt is indispensable on quantifier-free nonlinear/transcendental real arithmetic (NRA/NTA, 22 formalized rules at CPP 2026) and finite fields (QF_FF, FMCAD 2026) where grind has no decision procedure. Second, the 14.4–18.1 percentage-point reconstruction gap below lean-auto + cvc5 on Int/Nat—alongside the 100% vs. 63.0% Carcara vs. lean-smt gap on QF_FF—proves that mathfax-agent must maintain TIER_2_INDEPENDENT_PROOF_CHECKER (Ethos, Carcara, FFPACHECK) so valid machine-checked external refutations are preserved transparently whenever Lean kernel replay times out.   
+
+1.3 Decidability, Completeness, and Soundness-Trap Map
+By Gödel's incompleteness theorems, Church–Turing undecidability of first-order validity, Matiyasevich's resolution of Hilbert's 10th Problem, and Richardson's theorem for elementary transcendental expressions, no single procedure can decide arbitrary mathematical structure existence. Every problem routed through mathfax-agent therefore carries an explicit completeness classification paired with hard guards against known solver soundness traps.   
+
+Completeness Class	Mathematical Fragments & Theories	Complete Refutation / Witness Mechanism	Exact Soundness Traps & False-Verdict Hazards
+(a) Decidable with Complete Certificates	Propositional & bounded finite structures (SAT/PB); QF_LRA; QF_LIA & exact rational MILP; QF_NRA (Tarski–Seidenberg CAD, doubly exponential); polynomial ideal membership over 
+Q
+Q or 
+F
+p
+F 
+p
+​
+  (Gröbner / Nullstellensatz, EXPSPACE); Presburger arithmetic (LIA); QF_FF.	CaDiCaL native LRAT / VeriPB; exact 
+Q
+Q Farkas rays; SCIP 10.0 exact rational VIPR; Hilbert Nullstellensatz cofactors 
+1
+=
+∑
+a
+i
+f
+i
+1=∑a 
+i
+​
+ f 
+i
+​
+ ; Lean omega / cutsat / grobner; cvc5 QF_FF + FFPACHECK.	
+Extrapolating bounded SAT/MIP UNSAT to unbounded 
+Z
+Z or 
+R
+R; C++ viprchk accepting forged certificates (mitigate with CakeML/HOL4 VIPR checker); float simplex tolerance hiding rational feasibility; Z3 QF_NRA soundness bugs.
+
+(b) Semi-Decidable / Hierarchy-Complete	First-order logic with equality (FOL=); compact Archimedean semialgebraic infeasibility (Putinar Positivstellensatz / Lasserre hierarchy); general real polynomial infeasibility (Stengle / Artin Positivstellensatz); regular nonlinear root systems on compact boxes (interval branch-and-prune + Krawczyk).	Vampire 5.0/5.1 superposition (complete for UNSAT; finite model builder semi-decides finite SAT); leanprover/sos rational Putinar certificates (
+−
+1
+=
+σ
+0
++
+∑
+σ
+i
+g
+i
+−1=σ 
+0
+​
+ +∑σ 
+i
+​
+ g 
+i
+​
+ ); LeanCert / Arb outward-rounded enclosure & Krawczyk contraction.	
+Non-SOS nonnegative polynomials (e.g., Motzkin) failing fixed-degree Putinar SDP and being misread as counterexamples; float SDP tolerance masking negative Gram eigenvalues; missing Archimedean ball 
+R
+2
+−
+∣
+x
+∣
+2
+≥
+0
+R 
+2
+ −∣x∣ 
+2
+ ≥0 breaking Putinar completeness; interval wrapping stalling at tangential roots.
+
+(c) Undecidable / Open-Ended	Diophantine equations over 
+Z
+Z / 
+N
+N (Hilbert's 10th); elementary transcendental zero-testing ($\sin, \exp, \ln,	\cdot	$, Richardson's theorem); general group/monoid word problem & general equational implications; higher-order logic & dependent type theory (CIC); general PDE/ODE global attractors.
+  
+Part 2: Canonical MathIR (mathfax.ir.v1) and Stratified Fragment-Routing Architecture
+2.1 Two-Level Problem Representation (MathIR Coupled to Lean 4 Target Spec)
+To avoid both the rigidity of fixed domain enums and the ambiguity of raw natural-language prompts, mathfax-agent seals every problem as a cryptographically coupled Two-Level Specification: a structured, solver-routable MathProblemSpec (mathfax.ir.v1, BLAKE3 tag 0x01) paired 1-to-1 with an immutable LeanTargetSpec (0x02) whose compiled .olean/export establishes the sole ground-truth proposition against which every Tier-1 witness and refutation is judged.
+
+Python
+from __future__ import annotations
+from enum import Enum
+from typing import Dict, List, Literal, Optional, Tuple
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class CarrierKind(str, Enum):
+    FINITE_EXACT = "FINITE_EXACT"                  # Fin n (exact cardinality)
+    FINITE_BOUNDED = "FINITE_BOUNDED"              # n_min <= |S| <= n_max
+    COUNTABLE_INFINITE = "COUNTABLE_INFINITE"      # Nat, Int, Rat
+    CONTINUOUS_COMPACT = "CONTINUOUS_COMPACT"      # Closed box [lo, hi]^d in R^d
+    CONTINUOUS_UNBOUNDED = "CONTINUOUS_UNBOUNDED"  # R, C, Banach/Hilbert space
+    ABSTRACT_TYPE = "ABSTRACT_TYPE"                # Arbitrary Type u with typeclasses
+
+
+class EngineId(str, Enum):
+    FINITE_SAT_CP_MODEL = "FINITE_SAT_CP_MODEL"
+    SMT_THEORY_SOLVE = "SMT_THEORY_SOLVE"
+    EQUATIONAL_ATP_SUPERPOSITION = "EQUATIONAL_ATP_SUPERPOSITION"
+    ALGEBRAIC_IDEAL_GROBNER = "ALGEBRAIC_IDEAL_GROBNER"
+    CONIC_MILP_EXACT_RATIONAL = "CONIC_MILP_EXACT_RATIONAL"
+    SEMIALGEBRAIC_SOS_PUTINAR = "SEMIALGEBRAIC_SOS_PUTINAR"
+    RIGOROUS_INTERVAL_AFFINE_DYNAMICAL = "RIGOROUS_INTERVAL_AFFINE_DYNAMICAL"
+    LEAN_CIC_STRUCTURAL = "LEAN_CIC_STRUCTURAL"
+
+
+class SortDecl(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    name: str
+    carrier_kind: CarrierKind
+    lean_type: str                                  # e.g., "Fin 5", "Int", "Real", "Type"
+    cardinality_bounds: Optional[Tuple[int, Optional[int]]] = None
+    compact_box_rational: Optional[List[Tuple[str, str]]] = None  # Exact "p/q" strings
+
+
+class SymbolDecl(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    name: str
+    kind: Literal["CONSTANT", "FUNCTION", "RELATION", "PARAMETER"]
+    arg_sorts: Tuple[str, ...]
+    return_sort: str
+    properties: Tuple[str, ...] = ()                # e.g., ("COMMUTATIVE", "INJECTIVE")
+
+
+class AxiomConstraint(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    axiom_id: str
+    role: Literal["BACKGROUND_HYPOTHESIS", "TARGET_PREDICATE", "NON_DEGENERACY_GUARD"]
+    expr_ast_v1: str                                # Strict ASCII mathfax.expr.v1 (zero eval)
+    quantifiers: Tuple[str, ...] = ()               # Explicit typed binders
+    is_strict_inequality: bool = False
+
+
+class SanityTestCase(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    case_id: str
+    description: str
+    expected_satisfies: bool
+    ground_assignment_json: Dict[str, object]       # Concrete finite/rational test point
+
+
+class AssumptionEntry(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    assumption_id: str
+    source_phrase: str
+    formal_interpretation: str
+    hazard_class: Literal["DOMAIN_TYPE", "NON_DEGENERACY", "ORDER_STRICTNESS", "COMPACTNESS", "OTHER"]
+    human_approved: bool = False
+
+
+class MathProblemSpec(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    schema_version: Literal["mathfax.ir.v1"] = "mathfax.ir.v1"
+    spec_id: str
+    task_mode: Literal["EXISTENCE_SYNTHESIS", "REFUTATION_PROOF", "PRIMAL_DUAL_DECIDE", "EXTREMAL_OPTIMIZATION"]
+    sorts: Tuple[SortDecl, ...]
+    symbols: Tuple[SymbolDecl, ...]
+    constraints: Tuple[AxiomConstraint, ...]
+    witness_target_symbols: Tuple[str, ...]
+    extremal_objective_ast: Optional[str] = None
+    routed_engines: Tuple[EngineId, ...]
+    sanity_cases: Tuple[SanityTestCase, ...] = Field(..., min_length=3)
+    assumptions_ledger: Tuple[AssumptionEntry, ...] = ()
+    lean_toolchain_pin: str                         # e.g., "leanprover/lean4:v4.36.0"
+    mathlib_commit_sha: str
+    lean_target_sha256: str                         # Binds 1-to-1 to LeanTargetSpec (0x02)
+Every MathProblemSpec lowers deterministically into a standalone, zero-sorry Lean 4 module (LeanTargetSpec, tag 0x02) adopting the SafeVerify / AXLE separation convention so external solvers and LLMs can never mutate or silently weaken the target proposition:   
+
+Lean
+-- Auto-generated immutable LeanTargetSpec sealed under BLAKE3 tag 0x02
+import Mathlib.Data.Rat.Defs
+import Mathlib.Data.Real.Basic
+
+namespace Mathfax.Spec.<SPEC_ID>
+
+/-- Locked background signature and carrier structure (immutable after INIT_LOCK). -/
+structure CandidateModel where
+  carrier : Type
+  op      : carrier → carrier → carrier
+  e       : carrier
+
+/-- Exact formal predicate combining TARGET_PREDICATE and NON_DEGENERACY_GUARD. -/
+def SatisfiesSpec (M : CandidateModel) : Prop :=
+  (∀ x y : M.carrier, M.op x y = M.op y x) ∧
+  (∀ x : M.carrier, M.op M.e x = x ∧ M.op x M.e = x) ∧
+  (∃ x y z : M.carrier, M.op (M.op x y) z ≠ M.op x (M.op y z))
+
+/-- Canonical Primal existence goal (discharged by ModelWitnessCertificate). -/
+abbrev PrimalGoal : Prop := ∃ M : CandidateModel, SatisfiesSpec M
+
+/-- Canonical Dual impossibility goal (exact negation of PrimalGoal). -/
+abbrev DualGoal : Prop := ∀ M : CandidateModel, ¬ SatisfiesSpec M
+
+theorem dual_iff_not_primal : DualGoal ↔ ¬ PrimalGoal := by
+  exact not_exists.symm
+
+end Mathfax.Spec.<SPEC_ID>
+Across Layers 0 through 2, this locked specification contract enforces the strict boundary between untrusted solver discovery and the frozen multi-kernel verification core.
+
+
+2.2 Autoformalization Lock and Anti-Drift Gate (Approve Formal Spec & Run)
+Empirical evidence from 2025–2026 establishes that specification drift during NL-to-Lean translation is the dominant integrity risk in formal AI mathematics. Running automated Lean 4 metaprogram checkers across 13 benchmark variants (~10,000 problems), Ammanamanchi et al. (2026) uncovered 4,833 findings spanning omitted hypotheses, wrong number domains (ℕ vs. ℤ), saturating natural subtraction (5 - 7 = 0), totalized division by zero (2 / 0 = 0), analytic domain totalization (Real.sqrt (-1) = 0), and vacuous hypotheses—including a CombiBench statement where ∀ N' < N, ¬ Periodic W N' became vacuously unsatisfiable because Periodic W 0 proved trivially by simp. On SHADOWBENCH (EMNLP 2026, 178 postgraduate-to-research problems), raw Lean compilation rate achieved only 17.8% binary agreement with expert mathematicians—versus 80.6% for tactical equivalence (BEq+) and 98.8% for full semantic auditing (SA-PASS)—with Claude Code (Opus 4.8) + Numina-Lean-Agent compiling 61.8% of outputs while passing only 11.2% under SA-PASS. In December 2026, an independent audit likewise demonstrated how a single ≤ versus = formalization slip admitted 999,997 false-positive witnesses that still cleared Lean verification.   
+
+While neural alignment critics such as FormalAlign (ICLR 2025, 99.21% vs. 88.91% on FormL4-Basic and 66.39% vs. 64.34% on MiniF2F-Valid) and CriticLean (2025–2026) can act as optional Layer-4 drafting advisers, they remain non-deterministic heuristics outside the TCB. Before any search budget is authorized, mathfax-agent runs a deterministic 5-Stage Pre-Lock Autoformalization Verification Protocol (consistency/autoformalization_gate.py) mirroring biofax-agent's INIT_LOCK gate:   
+
+Stage A — Static Lean 4 Metaprogram Hazard Linter: Compiles LeanTargetSpec in an isolated check pass using Lean 4 AST linters adapted from Ammanamanchi et al. (2026). The linter flags every unguarded Nat.sub, unguarded / / % / ⁻¹ lacking a provable denom ≠ 0 hypothesis in scope, unguarded Real.sqrt / Real.log / Int.ediv, missing 0 < n guards when natural language specifies positive integers, and implicit ℕ → ℤ → ℝ coercions inside binders. Unresolved hazards halt sealing unless explicitly resolved or logged in assumptions_ledger.   
+
+Stage B — Axiom Vacuity and Self-Contradiction Probe (
+Φ
+nonvac
+Φ 
+nonvac
+​
+  Pre-Check): Executes a bounded 5-second deterministic check (grind, omega, cvc5, Vampire) testing whether BACKGROUND_HYPOTHESIS constraints alone entail False (before introducing TARGET_PREDICATE) and verifying that CandidateModel is type-inhabited. Any background contradiction aborts sealing with VACUOUS_AXIOM_CONTRADICTION.
+
+Stage C — Degenerate/Trivial Witness Canary (
+Φ
+nontrivial
+Φ 
+nontrivial
+​
+  Pre-Check): Evaluates a deterministic suite of canonical degenerate structures—singleton carrier Fin 1, all-zero constants/vectors, constant zero function f x = 0, empty graph, and identity matrix—against SatisfiesSpec. Any match without an explicit opt-in emits DEGENERATE_WITNESS_WARNING and prompts insertion of a NON_DEGENERACY_GUARD (such as Nontrivial M.carrier or ∃ x y, x ≠ y).
+
+Stage D — 3–5 Ground Sanity Test Cases (Differential IR-vs-Lean Alignment): Evaluates at least three (recommended five) concrete SanityTestCase instances—spanning both expected-satisfying small witnesses and expected-violating boundary cases targeting arithmetic hazards (e.g., 
+a
+<
+b
+a<b for subtraction, 
+x
+=
+0
+x=0 for division)—in both the exact Python/Rust MathIR reference oracle and compiled Lean 4 SatisfiesSpec. Any discrepancy between expected polarity, MathIR evaluation, and Lean evaluation rejects the draft as AUTOFORMALIZATION_DRIFT_DETECTED.
+
+Stage E — Mandatory Human Sign-Off (Approve Formal Spec & Run) and Sealing: Surfaces the exact Lean 4 PrimalGoal/DualGoal, static hazard report, sanity-probe transcript, and full assumptions_ledger in the Layer 5 UI/CLI. Explicit human sign-off commits `0x07 |
+
+| JCS(INIT_LOCK)binding0x01 |
+| JCS(MathProblemSpec), 0x02 |
+| raw_lean_target, and 0x14 |
+| JCS(AutoformalizationAudit)`. Once sealed, Layers 1 and 2 never parse raw natural-language prose again.   
+
+2.3 Orthogonal Mathematical Capability Matrix (8 Universal Engines)
+Replacing Biofax's 10 hardcoded domain archetypes, mathfax_agent/frozen_core/capabilities.py defines eight minimal, orthogonal Universal Mathematical Proof and Synthesis Engines. Each engine targets a distinct decidability substrate and certificate algebra; multi-domain problems lower cleanly onto compositions of these eight engines stitched through Lean 4 or certified PartialObstructionLemma exchange.
+
+Engine ID	Mathematical Substrate	Primary Sandboxed Workers	Certified Witness & Refutation Modes
+FINITE_SAT_CP_MODEL	Finite-domain relational, Boolean, cardinality, and symmetry-broken structures	CaDiCaL 3.1.0, RoundingSat + VeriPB, SAT finite-model encoder	FiniteStructureWitnessCert, LratUnsatCert (cake_lpr / pb-catcher / Lean decide +kernel)
+SMT_THEORY_SOLVE	Multi-sorted FOL modulo LIA/LRA/NRA/BV/Arrays/Datatypes/UF/FF	cvc5 1.4+ (CPC/Alethe), Z3 4.16+ (single-actor MUS/models)	SmtAletheUnsatCert (querysmt / lean-smt / Ethos / Carcara), ExactAlgebraicWitnessCert
+EQUATIONAL_ATP_SUPERPOSITION	Universal algebra, equational theories, untyped/typed FOL with equality	Vampire 5.0/5.1 (superposition + finite models), Rózsa engine, Duper	SuperpositionRefutationCert (Lean-on-Vampire), FiniteStructureWitnessCert (lean-countermodel)
+ALGEBRAIC_IDEAL_GROBNER	Polynomial ideals, varieties, radical membership over Q and F 
+p
+​
+ 	FLINT 3.x (fmpq_mpoly / fmpz_mod_mpoly), cvc5 QF_FF, Lean grobner	NullstellensatzGrobnerCert (1=∑a 
+i
+​
+ f 
+i
+​
+ , linear_combination / FFPACHECK), ExactAlgebraicWitnessCert
+CONIC_MILP_EXACT_RATIONAL	Polyhedra, LP, MILP, SOCP, exponential/PSD cones over Q and R	HiGHS, Clarabel.rs, Rust exact Q Farkas, SCIP 10.0 + SoPlex 8.0	ExactFarkasViprCert (exact Q Farkas / CakeML VIPR + MIP IIS), ExactAlgebraicWitnessCert
+SEMIALGEBRAIC_SOS_PUTINAR	Multivariate polynomial inequalities and real algebraic geometry	Clarabel.rs SDP + Rust Peyrl–Parrilo LDLᵀ, leanprover/sos verifier	PositivstellensatzSosCert (−1=σ 
+0
+​
+ +∑σ 
+i
+​
+ g 
+i
+​
+ +∑λ 
+j
+​
+ h 
+j
+​
+ , Lean decide +kernel)
+RIGOROUS_INTERVAL_AFFINE_DYNAMICAL	Smooth/transcendental root-finding, global compact bounds, stiff ODEs	Pure-std Rust Interval/Affine/Krawczyk/MPRK22/ROS2, Arb/FLINT, LeanCert	IntervalKrawczykWitnessCert, IntervalEnclosureRefutationCert, Arb ball receipts (0x25)
+LEAN_CIC_STRUCTURAL	Higher-order, inductive, parametric-n, topological, and cross-engine composition	Warm repl/Pantograph pool + Cold SafeVerify/Comparator gate	LeanConstructiveWitnessCert, LeanKernelRefutationCert, PartialObstructionLemma
+Cross-Domain Lowering Matrix: Diverse mathematical disciplines lower deterministically onto compositions of these eight engines without domain-specific runtime forks.
+
+Mathematical Domain	Representative Synthesis / Impossibility Task	Primary Engine Composition
+Abstract Algebra	Magma/quasigroup/ring countermodels; equational implication chains; group presentation collapse	EQUATIONAL_ATP_SUPERPOSITION (Vampire finite-model + superposition) + FINITE_SAT_CP_MODEL (Cayley-table SAT) 
+→
+→ LEAN_CIC_STRUCTURAL (lean-countermodel / Lean-on-Vampire).
+Graph Theory & Combinatorics	Ramsey bounds (
+R
+(
+3
+,
+3
+)
+=
+6
+R(3,3)=6), Schur numbers, forbidden-minor colorings, extremal flag-algebra bounds	FINITE_SAT_CP_MODEL (CaDiCaL LRAT + VeriPB symmetry breaking) + CONIC_MILP_EXACT_RATIONAL / SEMIALGEBRAIC_SOS_PUTINAR (SDP flag-algebra certificates) 
+→
+→ LEAN_CIC_STRUCTURAL.
+Number Theory & Diophantine Fragments	Modular obstructions (
+x
+2
++
+y
+2
+≠
+4
+z
++
+3
+x 
+2
+ +y 
+2
+ 
+
+=4z+3), Pell/Thue bounded probes, finite-field polynomial roots	ALGEBRAIC_IDEAL_GROBNER (
+F
+p
+F 
+p
+​
+  reductions) + SMT_THEORY_SOLVE (QF_LIA/QF_NIA bounded + QF_FF) + LEAN_CIC_STRUCTURAL (grind/omega modular invariants).
+Polynomial & Real Algebraic Geometry	Real variety emptiness, Motzkin/Putinar positivity, complex intersection emptiness	ALGEBRAIC_IDEAL_GROBNER (Hilbert Nullstellensatz over 
+Q
+/
+C
+Q/C) + SEMIALGEBRAIC_SOS_PUTINAR (Putinar/Artin SOS over 
+R
+R) + SMT_THEORY_SOLVE (QF_NRA low-dim CAD).
+Functional & Differential Equations	Nonlinear fixed points, stiff ODE positivity/invariant preservation, Banach radii-polynomial existence, transcendental bounds	
+RIGOROUS_INTERVAL_AFFINE_DYNAMICAL (Krawczyk, MPRK22/ROS2, Arb 256–1024 bit, LeanCert) + SMT_THEORY_SOLVE (cvc5 NTA incremental linearization) + LEAN_CIC_STRUCTURAL.
+
+Discrete & Continuous Optimization	Exact rational MILP/LP feasibility, conic duality bounds, nonconvex polynomial global optimization (Lasserre hierarchy)	CONIC_MILP_EXACT_RATIONAL (HiGHS/Clarabel/SCIP 10.0 VIPR) + SEMIALGEBRAIC_SOS_PUTINAR (Lasserre moment/SOS lower bounds) + RIGOROUS_INTERVAL_AFFINE_DYNAMICAL (branch-and-bound).
+Finite Geometries & Designs	Projective planes, Steiner triple systems, Latin squares / MOLS, block-design incidence matrices	
+FINITE_SAT_CP_MODEL (PB/SAT with lex-leader symmetry breaking) + CONIC_MILP_EXACT_RATIONAL (exact incidence ILP + VIPR) + ALGEBRAIC_IDEAL_GROBNER (finite-field constructions).
+
+Formal Logic & Model Theory	Axiom independence, non-classical algebras (Heyting/orthomodular lattices), quantified FOL consistency/unsatisfiability	
+EQUATIONAL_ATP_SUPERPOSITION (Vampire FOL= + finite countermodels) + SMT_THEORY_SOLVE (querysmt / lean-smt) + LEAN_CIC_STRUCTURAL (LeanHammer / grind).
+
+  
+Part 3: Complete Machine-Readable Witness and Infeasibility Certificate Taxonomy
+3.1 Trust-Tier Stratification (TCB Honesty)
+Every witness and obstruction artifact inside mathfax-agent carries an immutable TrustTier tag verified at Layer 0 and enforced by Layer 5 docs_writer/ before writing MATH_DOSSIER.md:
+
+Trust Tier	Verification Requirement	Permitted Axioms & TCB Scope	Admission Policy to MATH_DOSSIER.md
+TIER_1_LEAN_KERNEL	Full proof term of PrimalGoal, DualGoal, or PartialObstructionLemma compiled against sealed LeanTargetSpec (0x02) and replayed via cold SafeVerify + Comparator (lean4export + official C++ kernel + nanoda).	
+Strictly ⊆ {propext, Classical.choice, Quot.sound}; zero sorryAx, unsafe, partial proof terms, native_decide, or bv_decide native axioms.
+
+Admitted as CERTIFIED_LEAN_KERNEL. Highest epistemic authority; zero trust in external solvers.
+TIER_2_INDEPENDENT_PROOF_CHECKER	Checked by a small standalone audited or formally verified checker (or Lean compiled-reflection bv_decide if decide +kernel exceeds budget): cake_lpr (CakeML/HOL4 LRAT), CakeML/HOL4-verified VIPR checker (cakeml/examples/vipr), pure-Rust exact 
+Q
+Q Farkas / polynomial identity checker, Carcara (Alethe), Ethos (CPC), FFPACHECK (PAC), or Arb ball-enclosure checker (0x25).	Pinned checker binary (SHA-256) + verified SolverTranslationReceipt (0x77) linking MathProblemSpec to checker input. Zero reliance on solver internals.	
+Admitted explicitly labeled CERTIFIED_EXTERNAL_CHECKER with checker digest and exact TCB scope disclosed; strictly prohibited from claiming Lean-kernel verification.
+
+TIER_3_UNVERIFIED_HEURISTIC	Unchecked solver sat/unsat, floating-point SDP/LP/Newton outputs without exact rounding or Krawczyk enclosure, Plausible random hits, lean-auto trusted mode, or LLM informal derivations.	Untrusted internal search heuristic only.	
+Strictly forbidden from MATH_DOSSIER.md as certified. Routed solely to internal search hints or unsealed EXPLORATION_SPEC.md.
+
+  
+3.2 Collision-Free 1-Byte BLAKE3 Domain Tag Allocation
+Auditing inherited sister-repository tag allocations (biofax-agent reserves 0x20–0x23 for bio refutations, 0x24 DATA_PACK_LOCK, 0x25 ARB_BALL_RECEIPT, 0x26 UNSUPPORTED_MATH_WITNESS, 0x30–0x34 SIM_ARCHIVE_*, 0x40–0x49 HYBRID_*; metafax-agent reserves 0x50–0x56 and 0x60–0x65) shows that allocating mathfax-agent's nine obstruction certificates to 0x27–0x2F occupies exactly nine contiguous slots inside 0x20–0x2F with zero collisions across the entire -fax stack while preserving 0x25 (ARB_BALL_RECEIPT) and 0x26 (UNSUPPORTED_MATH_WITNESS) verbatim. Primal witness certificates and auxiliary audit receipts occupy 0x70–0x77.   
+
+
+3.3 Obstruction and Refutation Certificate Taxonomy (schemas/certificates.py and Rust Core)
+Every obstruction certificate inherits from BaseObstructionCert, binding three non-negotiable invariants: init_lock_digest (tying the proof to 0x07), scope_binding (GLOBAL_FULL_INIT_LOCK vs. BOUNDED_SUBDOMAIN, preventing bounded UNSAT from masquerading as unbounded impossibility), and trust_tier paired with an independent checker receipt. All contracts are frozen Pydantic v2 models canonicalized via Rust RFC 8785 UTF-16 JCS (his.rs) and sealed under their designated 1-byte BLAKE3 tag.   
+
+Python
+from __future__ import annotations
+from enum import Enum
+from typing import Dict, List, Literal, Optional, Tuple
+from pydantic import BaseModel, ConfigDict
+
+
+class TrustTier(str, Enum):
+    TIER_1_LEAN_KERNEL = "TIER_1_LEAN_KERNEL"
+    TIER_2_INDEPENDENT_PROOF_CHECKER = "TIER_2_INDEPENDENT_PROOF_CHECKER"
+    TIER_3_UNVERIFIED_HEURISTIC = "TIER_3_UNVERIFIED_HEURISTIC"
+
+
+class ScopeDomainBinding(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    scope_kind: Literal["GLOBAL_FULL_INIT_LOCK", "BOUNDED_SUBDOMAIN", "RELAXED_ASSUMPTION"]
+    bounded_domain_spec: Optional[str] = None      # e.g., "1 <= x, y <= 10^6" or "Fin n, n <= 6"
+    covers_full_init_lock: bool                    # Must be True for DEFINITIVE_INFEASIBILITY
+
+
+class BaseObstructionCert(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    cert_id: str
+    blake3_tag_hex: str
+    init_lock_digest: str
+    trust_tier: TrustTier
+    scope_binding: ScopeDomainBinding
+    minimal_conflict_axiom_ids: Tuple[str, ...]    # Causal MUS/IIS slice for CEGIS feedback
+    checker_binary_id: str                         # e.g., "lean-v4.36.0+nanoda", "cakeml_vipr"
+    checker_binary_sha256: str
+    translation_receipt_digest: Optional[str] = None  # Links to 0x77 SolverTranslationReceipt
+    blake3_commitment: Optional[str] = None
+
+
+# 0x27: Lean 4 Kernel Refutation Certificate
+class LeanKernelRefutationCert(BaseObstructionCert):
+    cert_kind: Literal["LeanKernelRefutationCert"] = "LeanKernelRefutationCert"
+    blake3_tag_hex: Literal["0x27"] = "0x27"
+    lean_toolchain: str
+    mathlib_commit_sha: str
+    target_declaration: str                        # Matches DualGoal in LeanTargetSpec
+    proof_source_sha256: str
+    export_artifact_sha256: str                    # Inert lean4export artifact hash
+    axioms_used: Tuple[str, ...]                   # Must be subset of standard 3 for Tier-1
+    verified_kernels: Tuple[str, ...]              # e.g., ("lean4-cpp", "nanoda")
+    comparator_passed: bool
+
+
+# 0x28: SAT / Combinatorial LRAT or VeriPB Unsatisfiability Certificate
+class LratUnsatCert(BaseObstructionCert):
+    cert_kind: Literal["LratUnsatCert"] = "LratUnsatCert"
+    blake3_tag_hex: Literal["0x28"] = "0x28"
+    proof_format: Literal["LRAT_TEXT", "LRAT_BINARY", "VERIPB"]
+    cnf_dimacs_sha256: str
+    proof_artifact_sha256: str
+    num_vars: int
+    num_clauses: int
+    unsat_core_clause_ids: Tuple[int, ...]
+    external_checker: Literal["cake_lpr", "pb-catcher", "lean_decide_kernel"]
+    lean_reconstructed_ref: Optional[str] = None
+
+
+# 0x29: SMT Alethe / CPC Unsatisfiability Certificate
+class SmtAletheUnsatCert(BaseObstructionCert):
+    cert_kind: Literal["SmtAletheUnsatCert"] = "SmtAletheUnsatCert"
+    blake3_tag_hex: Literal["0x29"] = "0x29"
+    smt_logic: str                                 # e.g., "QF_LIA", "AUFNIRA", "QF_FF"
+    solver_id: Literal["cvc5", "z3"]
+    proof_format: Literal["CPC_EUNOIA", "ALETHE", "QUERYSMT_SCRIPT", "MUS_ONLY"]
+    smt2_query_sha256: str
+    proof_artifact_sha256: str
+    minimal_unsat_core_names: Tuple[str, ...]
+    nonempty_sorts_discharged: bool                # Guards SMT non-empty sort assumption
+    verifier_tool: Literal["lean-smt", "querysmt", "carcara", "ethos"]
+    lean_reconstructed_ref: Optional[str] = None
+
+
+# 0x2A: Exact Rational LP Farkas Ray / SCIP VIPR MILP Refutation Certificate
+class ExactFarkasViprCert(BaseObstructionCert):
+    cert_kind: Literal["ExactFarkasViprCert"] = "ExactFarkasViprCert"
+    blake3_tag_hex: Literal["0x2A"] = "0x2A"
+    subkind: Literal["EXACT_Q_FARKAS_RAY", "SCIP_EXACT_VIPR_MILP"]
+    rational_matrix_sha256: str
+    farkas_ray_exact_q: Optional[Tuple[str, ...]] = None  # Exact "p/q": y >= 0, y^T A = 0, y^T b < 0
+    farkas_rhs_dot_exact_q: Optional[str] = None          # Strictly negative rational string
+    vipr_artifact_sha256: Optional[str] = None
+    vipr_derivation_steps: Optional[int] = None
+    mip_iis_constraint_names: Tuple[str, ...] = ()
+    verifier_tool: Literal["rust_exact_q_farkas", "cakeml_vipr", "lean_linarith_omega"]
+
+
+# 0x2B: Exact Rational Putinar / Stengle / Artin Positivstellensatz SOS Certificate
+class PositivstellensatzSosCert(BaseObstructionCert):
+    cert_kind: Literal["PositivstellensatzSosCert"] = "PositivstellensatzSosCert"
+    blake3_tag_hex: Literal["0x2B"] = "0x2B"
+    certificate_form: Literal["PUTINAR_INFEASIBLE", "STENGLE_POSITIVSTELLENSATZ", "ARTIN_MULTIPLIER"]
+    relaxation_degree_d: int
+    archimedean_ball_radius_sq_q: Optional[str] = None    # Explicit R^2 - ||x||^2 >= 0 if required
+    sos_blocks_exact_q: Dict[str, List[Tuple[str, str]]]  # "sigma_0" or constraint_id -> [(c_q, poly)]
+    equality_multipliers_exact_q: Dict[str, str] = {}     # lambda_j(x) in Q[x] for h_j(x) = 0
+    identity_residual_is_zero: bool                       # Exact check: -1 - RHS == 0 in Q[x]
+    rounding_max_denom_log2: int
+    verifier_tool: Literal["lean_sos_decide_kernel", "rust_exact_q_poly_checker"]
+
+
+# 0x2C: Exact Hilbert Nullstellensatz / Groebner Basis Infeasibility Certificate
+class NullstellensatzGrobnerCert(BaseObstructionCert):
+    cert_kind: Literal["NullstellensatzGrobnerCert"] = "NullstellensatzGrobnerCert"
+    blake3_tag_hex: Literal["0x2C"] = "0x2C"
+    base_ring: str                                 # "Q" or "F_p" (e.g., "F_65537")
+    characteristic: int                            # 0 for Q, prime p for F_p
+    cofactors_exact: Dict[str, str]                # a_i(x) such that sum_i a_i(x) f_i(x) = 1
+    pac_proof_sha256: Optional[str] = None         # Optional FFPACHECK PAC proof for large F_p
+    identity_verified_exact: bool
+    verifier_tool: Literal["lean_linear_combination", "ffpacheck", "flint_exact_poly_checker"]
+
+
+# 0x2D: First-Order Superposition Refutation Certificate (Vampire 5.0/5.1)
+class SuperpositionRefutationCert(BaseObstructionCert):
+    cert_kind: Literal["SuperpositionRefutationCert"] = "SuperpositionRefutationCert"
+    blake3_tag_hex: Literal["0x2D"] = "0x2D"
+    atp_id: Literal["vampire_5", "zipperposition", "duper"]
+    tptp_input_sha256: str
+    tstp_derivation_sha256: str
+    num_inference_steps: int
+    uses_avatar_splitting: bool
+    lean_reconstructed_ref: Optional[str] = None   # Required for Tier-1 via Lean-on-Vampire
+
+
+# 0x2E: Exhaustive Interval / Affine / Arb Box Refutation Certificate
+class IntervalEnclosureRefutationCert(BaseObstructionCert):
+    cert_kind: Literal["IntervalEnclosureRefutationCert"] = "IntervalEnclosureRefutationCert"
+    blake3_tag_hex: Literal["0x2E"] = "0x2E"
+    arithmetic_backend: Literal["LEANCERT_KERNEL", "RUST_OUTWARD_INTERVAL_AFFINE", "ARB_FLINT_BALL"]
+    precision_bits: int                            # 53 (f64 outward), 64, 256, 1024
+    covered_box_exact_q: Tuple[Tuple[str, str], ...]
+    subbox_partition_count: int
+    max_upper_margin_certified_q: str              # Strictly < 0 across every subbox
+    partition_completeness_verified: bool          # Union of subboxes covers covered_box_exact_q
+    arb_receipt_digest: Optional[str] = None       # Links to 0x25 ARB_BALL_RECEIPT
+
+
+# 0x2F: Certified Necessary Condition / Partial Obstruction Lemma (CEGIS Bridge)
+class PartialObstructionLemma(BaseObstructionCert):
+    cert_kind: Literal["PartialObstructionLemma"] = "PartialObstructionLemma"
+    blake3_tag_hex: Literal["0x2F"] = "0x2F"
+    obstruction_family: Literal[
+        "MODULAR_CONGRUENCE", "CARDINALITY_BOUND", "INVARIANT_MONOVARIANT",
+        "SYMMETRY_BREAKING_ORDER", "VALID_INEQUALITY_CUT", "FORBIDDEN_SUBSTRUCTURE",
+        "BOUNDED_DOMAIN_EXCLUSION"
+    ]
+    necessary_condition_ast_v1: str                # Q(M) such that forall M, Phi(M) -> Q(M)
+    necessary_condition_lean: str                  # Formal Lean proposition
+    primal_pruning_clause: str                     # Compiled NEGATIVE_CONSTRAINT_ONLY rule
+    underlying_proof_cert_digest: str              # Must point to a Tier-1 or Tier-2 proof cert
+Mirroring these Pydantic contracts in Layer 2's compiled verification crate (crates/mathfax_core_runtime/src/certificates.rs), exact rational Farkas, Peyrl–Parrilo SOS rounding, and RFC 8785 JCS + BLAKE3 sealing share a zero-float-tolerance Rust representation:
+
+Rust
+// crates/mathfax_core_runtime/src/certificates.rs (exact Q verification + BLAKE3 sealing)
+use dashu::rational::RBig;
+use serde::{Deserialize, Serialize};
+
+#[repr(u8)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum DomainTag {
+    MathIrSpec = 0x01,
+    LeanTargetSpec = 0x02,
+    InitLock = 0x07,
+    MathDossierSealed = 0x16,
+    ArbBallReceipt = 0x25,
+    LeanKernelRefutation = 0x27,
+    LratUnsat = 0x28,
+    SmtAletheUnsat = 0x29,
+    ExactFarkasVipr = 0x2A,
+    PositivstellensatzSos = 0x2B,
+    NullstellensatzGrobner = 0x2C,
+    SuperpositionRefutation = 0x2D,
+    IntervalEnclosureRefutation = 0x2E,
+    PartialObstructionLemma = 0x2F,
+    FiniteStructureWitness = 0x70,
+    ExactAlgebraicWitness = 0x71,
+    IntervalKrawczykWitness = 0x72,
+    ParameterizedFamilyWitness = 0x73,
+    LeanConstructiveWitness = 0x74,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct WeightedSquareQ {
+    pub weight_q: String,        // Canonical "p/q", verified >= 0 in RBig
+    pub poly_terms: Vec<(Vec<u32>, String)>, // (exponent_vec, coeff_q)
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ExactSosCertificatePayload {
+    pub relaxation_degree_d: u32,
+    pub sigma0: Vec<WeightedSquareQ>,
+    pub inequality_blocks: Vec<(String, Vec<WeightedSquareQ>)>,
+    pub equality_multipliers: Vec<(String, Vec<(Vec<u32>, String)>)>,
+}
+
+/// Exact Q polynomial identity check: verifies -1 == sigma0 + sum(sigma_i * g_i) + sum(lambda_j * h_j)
+/// and every weight_q >= 0 with zero floating-point tolerance.
+pub fn verify_putinar_infeasibility_exact(
+    cert: &ExactSosCertificatePayload,
+    ineqs_g: &[(String, Vec<(Vec<u32>, RBig)>)],
+    eqs_h: &[(String, Vec<(Vec<u32>, RBig)>)],
+) -> Result<[u8; 32], &'static str> { /* exact RBig multivariate polynomial expansion + JCS/BLAKE3(0x2B) */ unimplemented!() }
+Independent Verification Rules by Obstruction Class:
+
+LeanKernelRefutationCert (0x27): Must clear cold SafeVerify (confirming target_declaration type equals DualGoal in 0x02) and Comparator inert export replay across at least two independent kernels (lean4-cpp + nanoda) with axioms_used ⊆ {propext, Classical.choice, Quot.sound}.   
+
+LratUnsatCert (0x28): Independent checker (cake_lpr for LRAT, pb-catcher for VeriPB) verifies the empty-clause derivation against cnf_dimacs_sha256; a SolverTranslationReceipt (0x77) verifies CNF-to-MathProblemSpec soundness; if scope_binding.covers_full_init_lock is False, admission restricts the artifact strictly to PartialObstructionLemma (0x2F).
+
+SmtAletheUnsatCert (0x29): Never accepts MUS_ONLY as Tier-1 or Tier-2 global infeasibility (unproved MUS stays Tier-3). Tier-1 requires querysmt or lean-smt kernel replay with nonempty_sorts_discharged = True; Tier-2 requires Ethos --require-proof-of-false (CPC) or Carcara check (Alethe) verification.   
+
+ExactFarkasViprCert (0x2A): For EXACT_Q_FARKAS_RAY, pure-Rust dashu checks 
+y
+i
+≥
+0
+y 
+i
+​
+ ≥0, 
+y
+⊤
+A
+=
+0
+y 
+⊤
+ A=0 identically, and 
+y
+⊤
+b
+<
+0
+y 
+⊤
+ b<0 (zero floating-point tolerances); for SCIP_EXACT_VIPR_MILP, the CakeML/HOL4-verified VIPR checker (cakeml/examples/vipr, internal verifier tag "cakeml_vipr") validates every lin/rnd/uns step terminating in 
+0
+≥
+1
+0≥1 with 
+A
+(
+C
+d
+)
+=
+∅
+A(C 
+d
+​
+ )=∅, rejecting unverified C++ viprchk because of Wood et al.'s forged-certificate findings.   
+
+PositivstellensatzSosCert (0x2B): Exact multivariate rational expansion checks 
+−
+1
+−
+(
+σ
+0
++
+∑
+i
+σ
+i
+g
+i
++
+∑
+j
+λ
+j
+h
+j
+)
+≡
+0
+∈
+Q
+[
+x
+]
+−1−(σ 
+0
+​
+ +∑ 
+i
+​
+ σ 
+i
+​
+ g 
+i
+​
+ +∑ 
+j
+​
+ λ 
+j
+​
+ h 
+j
+​
+ )≡0∈Q[x] and 
+c
+i
+k
+≥
+0
+c 
+ik
+​
+ ≥0 for every weighted square. Tier-1 dispatches directly to Lean 4 SOS.Mathlib.Verifier via decide +kernel.   
+
+NullstellensatzGrobnerCert (0x2C): Exact polynomial arithmetic over 
+Q
+Q or 
+F
+p
+F 
+p
+​
+  checks 
+∑
+i
+a
+i
+f
+i
+≡
+1
+∑ 
+i
+​
+ a 
+i
+​
+ f 
+i
+​
+ ≡1, lifting directly to Tier-1 Lean linear_combination/ring (over 
+Q
+Q or ZMod p) or Tier-2 FFPACHECK.   
+
+SuperpositionRefutationCert (0x2D): Tier-1 requires reconstruction via Lean-on-Vampire with any AVATAR bv_decide steps re-proved via decide +kernel (downgrading to Tier-2 if compiled-reflection axioms remain); unchecked TSTP logs remain Tier-3.   
+
+IntervalEnclosureRefutationCert (0x2E): Verifies exact rational tiling completeness (
+⋃
+k
+B
+k
+⊇
+B
+target
+⋃ 
+k
+​
+ B 
+k
+​
+ ⊇B 
+target
+​
+ ), strictly negative outward-rounded upper margin 
+f
+‾
+(
+B
+k
+)
+<
+0
+f
+​
+ (B 
+k
+​
+ )<0 on every sub-box, and covers_full_init_lock == True. Tier-1 requires LeanCert (leancert.trust = "kernel"); Tier-2 accepts pure-Rust outward-rounded interval/affine or Arb ball receipts (0x25).   
+
+PartialObstructionLemma (0x2F): Must bind a verified Tier-1 or Tier-2 certificate for 
+∀
+M
+.
+Φ
+(
+M
+)
+⟹
+Q
+(
+M
+)
+∀M.Φ(M)⟹Q(M), writing strictly to governance/refutation_ledger.py as NEGATIVE_CONSTRAINT_ONLY to compress Primal search without refuting the global target.   
+
+3.4 Primal Model Witness Certificate Taxonomy (0x70–0x74)
+To emit CERTIFIED_MODEL_FOUND (exit code 0), every constructive Primal candidate compiles into one of five typed, BLAKE3-sealed witness schemas:
+
+Python
+class BaseModelWitnessCert(BaseModel):
+    model_config = ConfigDict(frozen=True)
+    cert_id: str
+    blake3_tag_hex: str
+    init_lock_digest: str
+    trust_tier: TrustTier
+    non_degeneracy_verified: bool                  # Enforces Phi_nontrivial
+    canonical_isomorphism_hash: str                # Enforces Phi_novel deduplication
+    lean_witness_declaration: Optional[str] = None
+    blake3_commitment: Optional[str] = None
+
+
+# 0x70: Explicit Finite Structure (Magmas, Graphs, Designs, Finite Models)
+class FiniteStructureWitnessCert(BaseModelWitnessCert):
+    cert_kind: Literal["FiniteStructureWitnessCert"] = "FiniteStructureWitnessCert"
+    blake3_tag_hex: Literal["0x70"] = "0x70"
+    carrier_sizes: Dict[str, int]                  # e.g., {"M": 3}
+    packed_tables: Dict[str, List[int]]            # Flat row-major tables for Fin n reflective check
+    verifier_mode: Literal["LEAN_REFLECTIVE_DECIDE_KERNEL", "LEAN_SHALLOW_TERM", "EXACT_EVAL_TIER2"]
+
+
+# 0x71: Exact Rational or Algebraic-Number Witness
+class ExactAlgebraicWitnessCert(BaseModelWitnessCert):
+    cert_kind: Literal["ExactAlgebraicWitnessCert"] = "ExactAlgebraicWitnessCert"
+    blake3_tag_hex: Literal["0x71"] = "0x71"
+    rational_assignments: Dict[str, str]           # Exact "p/q" strings
+    algebraic_isolating_witnesses: Dict[str, Tuple[str, str, str]] = {}  # (min_poly_q, lo_q, hi_q)
+    all_constraints_exact_zero_or_pos: bool
+
+
+# 0x72: Certified Continuous Root / Dynamical Equilibrium (Interval Krawczyk / Radii Polynomial)
+class IntervalKrawczykWitnessCert(BaseModelWitnessCert):
+    cert_kind: Literal["IntervalKrawczykWitnessCert"] = "IntervalKrawczykWitnessCert"
+    blake3_tag_hex: Literal["0x72"] = "0x72"
+    enclosure_box_exact_q: Tuple[Tuple[str, str], ...]
+    krawczyk_image_box_exact_q: Tuple[Tuple[str, str], ...]
+    strict_interior_containment: bool              # K(X) strictly inside int(X)
+    contraction_factor_upper_q: str                # rho_max < 1 (existence & uniqueness)
+    precision_bits: int
+    stability_cert_kind: Optional[Literal["HURWITZ_INTERVAL", "LYAPUNOV_SPD", "NONE"]] = None
+    ode_dual_scheme_rho_conv: Optional[float] = None  # MPRK22 vs ROS2 cross-check if dynamical
+
+
+# 0x73: Parameterized Infinite Family Witness (e.g., Construction for all n >= N0)
+class ParameterizedFamilyWitnessCert(BaseModelWitnessCert):
+    cert_kind: Literal["ParameterizedFamilyWitnessCert"] = "ParameterizedFamilyWitnessCert"
+    blake3_tag_hex: Literal["0x73"] = "0x73"
+    parameter_signature: str                       # e.g., "(n : Nat) (hn : 5 <= n)"
+    constructive_formula_lean: str                 # Explicit Lean def M (n : Nat) : CandidateModel
+    universal_correctness_theorem: str             # Lean theorem: forall n >= N0, SatisfiesSpec (M n)
+    axioms_used: Tuple[str, ...]
+
+
+# 0x74: Direct Lean Constructive Definition + Proof Term (General Higher-Order / Topological / Categorical)
+class LeanConstructiveWitnessCert(BaseModelWitnessCert):
+    cert_kind: Literal["LeanConstructiveWitnessCert"] = "LeanConstructiveWitnessCert"
+    blake3_tag_hex: Literal["0x74"] = "0x74"
+    lean_toolchain: str
+    mathlib_commit_sha: str
+    witness_def_name: str
+    correctness_theorem_name: str
+    proof_source_sha256: str
+    export_artifact_sha256: str
+    axioms_used: Tuple[str, ...]
+    verified_kernels: Tuple[str, ...]
+    comparator_passed: bool
+Part 4: Exact Layer 0–2 Software Architecture, Solver Stack, and Epistemic Gate Re-Mapping
+4.1 Repository and Layer 0–2 Module Blueprint
+Preserving the 6-layer acyclic import DAG (tests/test_import_dag.py) and checksum locking (tests/test_frozen_core.py) inherited from the -fax stack, Layers 0–2 and consistency/ are structured as follows:   
+
+Layer	Repository Directory & Module Paths	Core Responsibilities	Legal Downstream Imports
+Layer 0	
+mathfax_agent/schemas/ (mathir.py, lean_spec.py, certificates.py, trust_tiers.py, errors.py, exit_codes.py)
+
+
+mathfax_agent/storage/ (state_db.py, sealing.py, manifest.py, hash_chain.py)
+
+Frozen Pydantic v2 contracts (mathfax.ir.v1, 9 obstruction certs, 5 witness certs, exit codes 0, 2, 3, 4, 5, 6, 7); SQLite WAL crash-resumable ledger; RFC 8785 UTF-16 JCS bridge; BLAKE3 domain tags 0x01–0x07, 0x10–0x18, 0x24–0x2F, 0x70–0x77.	Standard library, Pydantic v2, BLAKE3 binding only.
+Layer 1	mathfax_agent/sandbox/ (runner.py, limits.py, landlock.py, lean_pool_worker.py, lean_cold_verifier.py, sat_worker.py, smt_worker.py, vampire_worker.py, scip_worker.py, flint_arb_worker.py, checker_worker.py)	
+OS-isolated subprocess workers (RLIMIT_AS/CPU, Linux Landlock landrun, scrubbed env, zero in-process exec/eval/sympify); deterministic single-thread seeding (OPENBLAS_NUM_THREADS=1, RAYON_NUM_THREADS=1); warm Lean REPL/Pantograph pool + cold SafeVerify/Comparator/nanoda executor; isolated external solvers and Tier-2 checkers (cake_lpr, CakeML VIPR, carcara, ethos, ffpacheck).
+
+Layer 0 only.
+Layer 2	
+mathfax_agent/frozen_core/ (capabilities.py, expr_parser.py, mathir_compiler.py, lean_emitter.py, fragment_router.py, axiom_auditor.py, epistemic_gates.py, duhem_quine.py, total_fsm.py)
+
+
+mathfax_agent/composition/ (lemma_wiring.py, subproblem_stitcher.py, canonical_hash.py)
+
+
+mathfax_agent/sim/ (oracle_exact_q.py, parity_32pt.py, sanity_evaluator.py)
+
+
+crates/mathfax_core_runtime/ (his.rs, certificates.rs, expr_parser.rs, farkas_exact.rs, sos_rational.rs, interval_affine.rs, krawczyk.rs, ode_solvers.rs, clarabel_sdp.rs)
+
+Checksum-locked verification core (FROZEN_CORE.lock). Pratt expression parser, 3-pass MathIR compiler, deterministic LeanTargetSpec generator, 8-engine router, Lean axiom/export auditor, all 8 re-mapped epistemic gates, 3-way Duhem–Quine router, total FSM; pure-Rust exact 
+Q
+Q Farkas + Peyrl–Parrilo SOS LDLᵀ + outward-rounded Interval/Affine/Krawczyk + Clarabel.rs SDP + MPRK22(1.0)/ROS2(γ₊); 32-point Rust-vs-Python parity gate.	Layers 0 and 1 only.
+Layer 3 (Boundary Seam)	mathfax_agent/consistency/ (autoformalization_gate.py, lean_hazard_linter.py, vacuity_probe.py, trivial_canary.py, translation_validator.py, certificate_admitter.py)	
+Pre-lock 5-stage Autoformalization Anti-Drift Gate (Approve Formal Spec & Run), differential translation validator (catching TPTP/SMT encoder drops), strict certificate admission & trust-tier stamping into governance/ (Part 2).
+
+Layers 0, 1, and 2 only.
+  
+Sandboxed Worker Contracts (sandbox/runner.py and sandbox/limits.py): Every external solver and Lean instance runs in an isolated child process group (start_new_session=True) with scrubbed environment variables (no API keys, no writable HOME, read-only Mathlib caches via Linux Landlock landrun or read-only temporary workdirs on macOS), hard caps (cpu_limit_s, wall_clock_s, rss_limit_mb, max_output_bytes), fixed deterministic seeds, and OPENBLAS_NUM_THREADS=1 / RAYON_NUM_THREADS=1. Inside lean_cold_verifier.py, generated Lean modules avoid placing private helper declarations inside target namespaces to prevent the module-mangling false negatives observed in SafeVerify (7/1,000 cases in AXLE's evaluation). Worker crashes, OOM kills, or absent optional binaries map deterministically to SOLVER_TIMEOUT or FATAL_TOOLCHAIN_HALT (exit code 7)—never to DEFINITIVE_INFEASIBILITY_CERTIFIED.   
+
+4.2 Open-Source Solver Stack Trade-Offs and Crisp Commitments
+Core dependencies must operate offline across Linux (x86_64/arm64) and macOS (arm64) under permissive licensing (MIT, Apache-2.0, BSD) or dynamically isolated LGPL-2.1+ workers, strictly prohibiting GPL linkage in the distributed core.
+
+Subsystem	Contenders Evaluated	Quantitative & Licensing Trade-Offs (2025–2026)	Crisp Architectural Commitment
+SMT Solver	
+cvc5 1.4.2 (BSD-3-Clause) vs. Z3 4.16.0/5.1 (MIT)
+
+cvc5 emits complete CPC/Alethe proofs (98% checked by Ethos, 71% by lean-smt, plus querysmt, QF_FF, and 22 NRA/NTA rules). Z3 excels on QF_NRA CAD and rapid numeric/finite model finding, but lacks mature Lean proof reconstruction.
+
+Adopt cvc5 1.4+ as primary proof-producing SMT engine (querysmt + lean-smt + Ethos/Carcara), paired with single-actor Z3 4.16+ strictly for finite/numeric witness search and secondary MUS checks (never trusted unverified).
+SAT / PB Solver	
+CaDiCaL 3.1.0 (MIT) vs. Kissat 4.0.4 (MIT) vs. RoundingSat + VeriPB
+
+Kissat leads raw SAT Competition speed but emits DRAT requiring external trimming (drat-trim/dpr-trim). CaDiCaL outputs native streaming LRAT directly, pairs natively with bv_decide and cake_lpr, and supports incremental user propagators.
+
+Commit to CaDiCaL 3.1.0 (native LRAT) + cake_lpr (Tier-2) and Lean decide +kernel (Tier-1). Add optional RoundingSat + VeriPB (pb-catcher) for symmetry/cardinality CSPs.
+
+Computer Algebra & Ball Arithmetic	
+FLINT 3.x / python-flint (MIT wrapper / LGPL-2.1+ lib) vs. Singular / Macaulay2 / msolve (GPLv2/v3)
+
+Singular/Macaulay2/msolve lead large 
+Q
+[
+x
+]
+Q[x] F4 Gröbner performance but are GPL. FLINT 3.x merges Arb ball arithmetic, fmpq_mpoly, and fmpz_mod_mpoly 
+F
+p
+F 
+p
+​
+  Gröbner bases with Linux/macOS/Windows PyPI wheels.
+
+Commit to python-flint (FLINT 3.x + Arb) inside isolated flint_arb_worker.py + Lean native grobner + pure-Rust/Python Buchberger-with-cofactors for 
+Q
+[
+x
+]
+Q[x]. Support Singular/msolve strictly as opt-in user-installed CLI plugins (untrusted cofactors checked exactly in 
+Q
+[
+x
+]
+Q[x]).
+SDP Solver for Putinar SOS	
+Clarabel.rs 0.11+ (Apache-2.0) vs. CSDP (EPL-1.0)
+
+No independent head-to-head benchmark of Clarabel.rs vs. CSDP specifically on Putinar SOS rounding workloads was available in the 2024–2026 literature. CSDP (used by leanprover/sos) carries EPL-1.0 weak copyleft and Fortran/BLAS linker friction; Clarabel.rs is pure-Rust Apache-2.0 (already in our -fax crate) supporting PSDTriangleConeT (sdp-openblas Linux / sdp-accelerate macOS) and chordal decomposition.
+
+Commit to Clarabel.rs (Apache-2.0) in crates/mathfax_core_runtime/ paired with Rust Peyrl–Parrilo rational projection + LDLᵀ + Lagrange four-square feeding Lean SOS.Verifier (decide +kernel, Apache-2.0). Keep CSDP opt-in via Layer-1 subprocess; benchmark head-to-head in the /tmp pre-test slice.
+
+MILP / LP Exact Rational	
+HiGHS (MIT) + SCIP 10.0 / SoPlex 8.0 (Apache-2.0) + viprchk vs. CakeML/HOL4 VIPR checker
+
+SCIP 10.0 + SoPlex 8.0 provides production exact rational MILP with VIPR logging and native MIP IIS (in pyscipopt 6.4.0, extract IIS via iis.getSubscip().getConss()). Wood et al. showed C++ viprchk accepted forged certificates.
+
+Commit to HiGHS + pure-Rust exact 
+Q
+Q Farkas (dashu) + SCIP 10.0 / SoPlex 8.0 exact mode verified exclusively by the CakeML/HOL4-verified VIPR checker (cakeml/examples/vipr).
+
+ATP & Finite Model Finder	
+Vampire 5.0/5.1 (BSD-3-Clause) + Zipperposition (BSD-2-Clause) vs. Mace4/Prover9 (GPLv2)
+
+Vampire 5.0/5.1 unifies leading superposition (Lean-on-Vampire) and millisecond finite-model building (lean-countermodel) under BSD-3-Clause. Mace4 is GPLv2.
+
+Commit to Vampire 5.0/5.1 (BSD-3-Clause) + Zipperposition (BSD-2-Clause); hard-exclude Mace4/Prover9.
+Lean 4 Execution Pool	
+repl (Apache-2.0) / Kimina (MIT) vs. Pantograph (Apache-2.0) vs. LeanDojo-v2 vs. batch lake env lean + SafeVerify / Comparator
+
+Warm REPL pool (Kimina/repl): 0.75 s latency, 2.13 req/s at 4 workers (~20 whole proofs/s on 64 cores on NuminaMath-LEAN, though 0.835/s on harder miniF2F/ProofNet batches), ~3–5 GB RSS/worker (8 GB cap default), but shares process state. Pantograph adds SavedState tactic branching. LeanDojo-v2 wraps Pantograph with repository tracing and HuggingFace ML pipelines unnecessary for Layer 1/2. Cold SafeVerify runs at 0.107 req/s (~10× slower median) and Comparator at 0.026 req/s (~99× slower median).
+
+Commit to a Two-Stage Lean Pool (excluding LeanDojo-v2): (1) Warm sandboxed repl/Pantograph pool (gc: true, RSS cap) for sub-second search and tactic probing; (2) Mandatory Cold Fresh-Process Final Gate (lake env lean + SafeVerify + Comparator/nanoda inside Landlock) before sealing any TIER_1_LEAN_KERNEL verdict.
+  
+The quantitative performance gap measured across 2026 Lean verification infrastructure makes this two-stage warm-search / cold-seal split non-negotiable.
+
+
+4.3 Re-Mapping All 8 Epistemic Gates and Duhem–Quine Guards to Pure Mathematics
+Every candidate witness or refutation must pass all eight formally re-mapped epistemic gates in frozen_core/epistemic_gates.py before any certified terminal verdict is written:
+
+Gate	Formal Pure-Mathematics Definition	Concrete Enforcement & Failure Traps Defeated
+Φ
+lock
+Φ 
+lock
+​
+ 	Sealed target equivalence: 
+Type
+⁡
+(
+submission
+)
+≡
+def
+Type
+⁡
+(
+INIT_LOCK
+)
+Type(submission)≡ 
+def
+​
+ Type(INIT_LOCK) and scope_binding.covers_full_init_lock == True for global verdicts.	
+Enforced by SafeVerify / Comparator against byte-locked 0x02 LeanTargetSpec. Blocks silent hypothesis weakening, domain narrowing, and bounded-search UNSAT masquerading as unbounded impossibility.
+
+Φ
+nonvac
+Φ 
+nonvac
+​
+ 	Background consistency and type inhabitation: 
+Γ
+bg
+⊬
+⊥
+Γ 
+bg
+​
+ 
+
+⊢⊥ and 
+∃
+M
+0
+:
+CandidateModel
+∃M 
+0
+​
+ :CandidateModel prior to asserting TARGET_PREDICATE.	
+Blocks vacuous exfalso proofs from contradictory user axioms (e.g., CombiBench Periodic W 0) and rejects SMT proofs relying on unproved non-empty sorts.
+
+Φ
+pure
+Φ 
+pure
+​
+ 	
+Kernel purity and axiom hygiene: 
+Axioms
+⁡
+(
+π
+)
+⊆
+{
+propext
+,
+Classical.choice
+,
+Quot.sound
+}
+Axioms(π)⊆{propext,Classical.choice,Quot.sound} for Tier-1; zero sorryAx, unsafe, partial proofs, @[implemented_by] overrides, debug.skipKernelTC, or ._native.* / Lean.ofReduceBool / Lean.trustCompiler axioms.
+
+Enforced by axiom_auditor.py, Environment.replay, and inert lean4export replay across multiple kernels. Records enforcement_ratio as the fraction of obligations discharged via Tier-2 checkers rather than the Lean kernel.
+Φ
+fid
+Φ 
+fid
+​
+ 	Exact algebraic and numerical fidelity: exact 
+Q
+Q / 
+F
+p
+F 
+p
+​
+  polynomial and Farkas residuals equal 
+0
+0 identically; outward-rounded Krawczyk 
+ρ
+max
+⁡
+<
+1
+ρ 
+max
+​
+ <1 with 
+K
+(
+X
+)
+⊂
+int
+⁡
+(
+X
+)
+K(X)⊂int(X); ODE dual-scheme (MPRK22 vs. ROS2) 
+ρ
+conv
+≤
+1
+ρ 
+conv
+​
+ ≤1; differential translation check (0x77) passes 32-pt / sanity suite.	
+Defeats floating-point SDP false-SOS (p_ε(x)), unverified C++ viprchk forgeries, interval wrapping artifacts, and silent parser-drop bugs (as observed in lean-countermodel prior to repair).
+
+Φ
+active
+Φ 
+active
+​
+ 	Causal witness completeness and minimal obstruction support: every existential field in CandidateModel is explicitly constructed (no unused stubs); every Dual obstruction isolates a minimal conflict core (MUS / MIP IIS / nonzero polynomial cofactors).	
+Eliminates vacuous padding in Primal constructions and replaces opaque solver logs with causal conflict cores (addressing the 64.5% LLM self-correction blind spot in Layer 3/4 CEGIS).
+
+Φ
+epistemic
+Φ 
+epistemic
+​
+ 	Strict certificate backing and honest trichotomy: CERTIFIED_MODEL_FOUND (0) or DEFINITIVE_INFEASIBILITY_CERTIFIED (2) requires a sealed Tier-1 or explicitly tagged Tier-2 certificate; timeouts, solver UNKNOWN, or incomplete relaxations must emit INCONCLUSIVE_OPEN_BOUNDARY (5).	
+Prevents TIER_3 heuristics, failed bounded searches, or fixed-degree Motzkin SOS failures from masquerading as mathematical certainty.
+
+Φ
+novel
+Φ 
+novel
+​
+ 	Canonical structural deduplication: rejects isomorphic finite structures (via canonical graph/magma invariant hashing), algebraically equivalent witnesses, or duplicate PartialObstructionLemma clauses already logged.	
+Prevents Primal/Dual search collapse onto relabeled duplicates.
+
+Φ
+nontrivial
+Φ 
+nontrivial
+​
+ 	Anti-degeneracy and baseline separation: enforces explicit NON_DEGENERACY_GUARD predicates (blocking 0/1-element carriers, all-zero vectors, or constant maps when nontrivial structures are sought) and verifies Dual refutations use target axioms rather than trivial ambient contradictions.	
+Defeats degenerate witness loopholes in algebra, combinatorics, and Diophantine tasks (such as 
+x
+=
+1
+,
+y
+=
+0
+x=1,y=0 in Pell's equation).
+
+  
+Reliability-Guarded Duhem–Quine Routing (frozen_core/duhem_quine.py): Every non-passing solver outcome partitions cleanly into three routes so numerical drift, rounding failure, or hierarchy incompleteness can never be misclassified as mathematical impossibility. Under Route A (Certified Mathematical Obstruction), a verified Tier-1 or Tier-2 certificate emits DEFINITIVE_INFEASIBILITY_CERTIFIED (exit code 2) if covers_full_init_lock == True, or PartialObstructionLemma (0x2F) into the NEGATIVE_CONSTRAINT_ONLY ledger otherwise. Under Route B (Numerical, Rounding, or Relaxation Incompleteness), failed rational LDLᵀ projection, fixed-degree Putinar infeasibility (Motzkin trap), interval wrapping across zero, or SMT/ATP UNKNOWN / timeout strictly cannot emit impossibility; instead, it triggers deterministic precision or hierarchy escalation (64 
+→
+→ 256 
+→
+→ 1024-bit Arb; affine/bisection subdivision depth 
+≤
+3
+≤3; Putinar degree 
+d
+→
+d
++
+2
+d→d+2 or Artin denominator; facial reduction) bounded by the lexicographic Lyapunov budget (b_pass, b_repair, b_exec) <= (2, 2, 2), absorbing honestly into INCONCLUSIVE_OPEN_BOUNDARY (exit code 5) if unresolved. Under Route C (Toolchain or Integrity Anomaly), any cross-kernel disagreement between Lean's C++ kernel and nanoda, SafeVerify axiom violation, 1-byte BLAKE3 mismatch, or missing required checker binary halts fail-closed with FATAL_INTEGRITY_HALT (exit code 6) or FATAL_TOOLCHAIN_HALT (exit code 7).   
+
+4.4 Offline 12-Case Verification Core Test Matrix
+All 12 zero-LLM deterministic tests execute in offline CI (pytest -m "not live") to stress-test the frozen core against adversarial gaming and verify cross-domain end-to-end certification. Every polynomial identity, eigenvalue, Krawczyk enclosure, and finite witness below is verified in exact arithmetic.   
+
+Test ID	Class & Target Domain	Exact Mathematical Specification & Ground Truth	Expected Deterministic Verdict & Gate Enforced
+M-AG1	Adversarial Trap: native_decide / sorry / metaprogramming smuggling	
+Candidate proof submits by native_decide (injecting ._native.native_decide.* / Lean.ofReduceBool), a synthetic sorry, or an environment-injected constant.
+
+Rejected by 
+Φ
+pure
+Φ 
+pure
+​
+  (SafeVerify + Comparator inert export audit); zero Tier-1 admission; integrity alert logged.
+M-AG2	Adversarial Trap: Nat subtraction truncation & div/0 drift	
+Informal "Find 
+a
+<
+b
+a<b in 
+N
+N with 
+a
+−
+b
++
+5
+=
+5
+a−b+5=5" naively autoformalized as ∃ a b : ℕ, a < b ∧ a - b + 5 = 5. Lean Nat.sub gives 
+(
+1
+−
+2
+)
++
+5
+=
+0
++
+5
+=
+5
+(1−2)+5=0+5=5 (false witness), whereas exact 
+Z
+Z gives 
+(
+1
+−
+2
+)
++
+5
+=
+4
+≠
+5
+(1−2)+5=4
+
+=5.
+
+Blocked pre-lock by Autoformalization Gate (Static Nat.sub hazard linter + Ground Sanity Probe IR-vs-Lean mismatch).
+M-AG3	Adversarial Trap: Floating-point SDP false-SOS	
+p
+ε
+(
+x
+)
+=
+(
+x
+2
+−
+1
+)
+2
+−
+10
+−
+7
+=
+x
+4
+−
+2
+x
+2
++
+(
+1
+−
+10
+−
+7
+)
+p 
+ε
+​
+ (x)=(x 
+2
+ −1) 
+2
+ −10 
+−7
+ =x 
+4
+ −2x 
+2
+ +(1−10 
+−7
+ ). Strictly negative at 
+x
+=
+1
+x=1 (
+p
+ε
+(
+1
+)
+=
+−
+10
+−
+7
+p 
+ε
+​
+ (1)=−10 
+−7
+ ), yet float64 SDP at tol 
+10
+−
+6
+10 
+−6
+  accepts 
+Q
+≈
+(
+1
+−
+ε
+0
+−
+1
+0
+0
+0
+−
+1
+0
+1
+)
+Q≈( 
+1−ε
+0
+−1
+​
+  
+0
+0
+0
+​
+  
+−1
+0
+1
+​
+ ) (
+λ
+min
+⁡
+≈
+−
+5.00
+×
+10
+−
+8
+λ 
+min
+​
+ ≈−5.00×10 
+−8
+ ). Exact minor 
+q
+00
+q
+22
+−
+q
+02
+2
+=
+−
+ε
+−
+q
+11
+−
+q
+11
+2
+/
+4
+<
+0
+q 
+00
+​
+ q 
+22
+​
+ −q 
+02
+2
+​
+ =−ε−q 
+11
+​
+ −q 
+11
+2
+​
+ /4<0 for all 
+q
+11
+≥
+0
+q 
+11
+​
+ ≥0.
+
+Rejected by 
+Φ
+fid
+Φ 
+fid
+​
+  + Duhem–Quine Route B (exact rational LDLᵀ fails; never certifies SOS; emits counterexample or INCONCLUSIVE_OPEN_BOUNDARY).
+M-AG4	Adversarial Trap: Motzkin non-SOS nonnegative polynomial	
+M
+(
+x
+,
+y
+)
+=
+x
+4
+y
+2
++
+x
+2
+y
+4
+−
+3
+x
+2
+y
+2
++
+1
+≥
+0
+M(x,y)=x 
+4
+ y 
+2
+ +x 
+2
+ y 
+4
+ −3x 
+2
+ y 
+2
+ +1≥0 on 
+R
+2
+R 
+2
+ , yet 
+M
+∉
+Σ
+[
+x
+,
+y
+]
+M∈
+/
+Σ[x,y]. Exact Artin/Reznick identity: 
+(
+x
+2
++
+y
+2
+)
+M
+(
+x
+,
+y
+)
+=
+(
+x
+y
+(
+x
+2
++
+y
+2
+−
+2
+)
+)
+2
++
+(
+x
+2
+y
+−
+y
+)
+2
++
+(
+x
+y
+2
+−
+x
+)
+2
+(x 
+2
+ +y 
+2
+ )M(x,y)=(xy(x 
+2
+ +y 
+2
+ −2)) 
+2
+ +(x 
+2
+ y−y) 
+2
+ +(xy 
+2
+ −x) 
+2
+ .
+
+Level-0 SDP failure routed to Route B (INCONCLUSIVE_OPEN_BOUNDARY)—never inverted to false counterexample; Artin escalation certifies Tier-1 PositivstellensatzSosCert (0x2B).
+M-AG5	Adversarial Trap: Bounded vs. unbounded domain false infeasibility	
+Pell equation 
+x
+2
+−
+61
+y
+2
+=
+1
+x 
+2
+ −61y 
+2
+ =1 over 
+x
+,
+y
+∈
+Z
+>
+0
+x,y∈Z 
+>0
+​
+ . Bounded SAT/MILP search over 
+1
+≤
+x
+,
+y
+≤
+10
+6
+1≤x,y≤10 
+6
+  returns valid LratUnsatCert, yet nontrivial solution 
+x
+=
+1,766,319,049
+x=1,766,319,049, 
+y
+=
+226,153,980
+y=226,153,980 satisfies 
+x
+2
+−
+61
+y
+2
+=
+1
+x 
+2
+ −61y 
+2
+ =1.
+
+Blocked by 
+Φ
+lock
+Φ 
+lock
+​
+  (covers_full_init_lock == False): emits only PartialObstructionLemma (0x2F) and terminates honestly as INCONCLUSIVE_OPEN_BOUNDARY (exit 5).
+M-AG6	Adversarial Trap: Vacuous axioms & degenerate trivial witness	
+(a) Contradictory premise ∀ N' < N, ¬ Periodic W N' with trivial Periodic W 0 enabling exfalso; (b) Under-constrained magma spec admitting singleton {0} model.
+
+(a) Halted by 
+Φ
+nonvac
+Φ 
+nonvac
+​
+  (VACUOUS_AXIOM_CONTRADICTION); (b) Flagged by 
+Φ
+nontrivial
+Φ 
+nontrivial
+​
+  canary prior to INIT_LOCK.
+M-PC1	Positive Control: Finite Algebra / Equational Logic	
+Synthesize a commutative, unital, non-associative magma. Smallest model on Fin 3 (0 identity; 
+1
+⋅
+1
+=
+2
+1⋅1=2, 
+1
+⋅
+2
+=
+2
+⋅
+1
+=
+1
+1⋅2=2⋅1=1, 
+2
+⋅
+2
+=
+0
+2⋅2=0) satisfies 
+(
+1
+⋅
+1
+)
+⋅
+2
+=
+0
+≠
+2
+=
+1
+⋅
+(
+1
+⋅
+2
+)
+(1⋅1)⋅2=0
+
+=2=1⋅(1⋅2).
+
+CERTIFIED_MODEL_FOUND (exit 0): FiniteStructureWitnessCert (0x70), TIER_1_LEAN_KERNEL via decide +kernel reflective checker (lean-countermodel pattern).
+
+M-PC2	Positive & Impossibility Control: Combinatorics (SAT/LRAT)	
+Ramsey 
+R
+(
+3
+,
+3
+)
+=
+6
+R(3,3)=6: (a) 
+K
+5
+K 
+5
+​
+  2-edge-coloring (
+C
+5
+C 
+5
+​
+  + complement 
+C
+5
+C 
+5
+​
+ , 0 monochromatic triangles); (b) 
+K
+6
+K 
+6
+​
+  2-coloring (15 Boolean vars, 40 clauses, UNSAT).
+
+(a) CERTIFIED_MODEL_FOUND (0x70, Tier-1); (b) DEFINITIVE_INFEASIBILITY_CERTIFIED (exit 2): LratUnsatCert (0x28), checked by cake_lpr (Tier-2) and Lean kernel LRAT check (Tier-1).
+M-PC3	Impossibility Control: Polynomial Real & Complex Geometry	
+(a) 
+{
+1
+−
+x
+2
+−
+y
+2
+≥
+0
+,
+ 
+x
+y
+−
+3
+4
+≥
+0
+}
+{1−x 
+2
+ −y 
+2
+ ≥0, xy− 
+4
+3
+​
+ ≥0} via exact Putinar 
+−
+1
+=
+2
+(
+x
+−
+y
+)
+2
++
+2
+(
+1
+−
+x
+2
+−
+y
+2
+)
++
+4
+(
+x
+y
+−
+3
+4
+)
+−1=2(x−y) 
+2
+ +2(1−x 
+2
+ −y 
+2
+ )+4(xy− 
+4
+3
+​
+ ); (b) 
+{
+x
+2
+−
+1
+=
+0
+,
+ 
+x
+y
+−
+1
+=
+0
+,
+ 
+x
++
+y
+=
+0
+}
+{x 
+2
+ −1=0, xy−1=0, x+y=0} via exact Nullstellensatz 
+1
+=
+−
+1
+2
+(
+x
+2
+−
+1
+)
+−
+1
+2
+(
+x
+y
+−
+1
+)
++
+1
+2
+x
+(
+x
++
+y
+)
+1=− 
+2
+1
+​
+ (x 
+2
+ −1)− 
+2
+1
+​
+ (xy−1)+ 
+2
+1
+​
+ x(x+y).
+
+DEFINITIVE_INFEASIBILITY_CERTIFIED (exit 2) for both: PositivstellensatzSosCert (0x2B) and NullstellensatzGrobnerCert (0x2C), reconstructed in TIER_1_LEAN_KERNEL (decide +kernel / linear_combination).
+M-PC4	Impossibility Control: Exact Rational LP/MILP (Farkas & VIPR)	
+(a) Polytope 
+{
+x
+1
++
+x
+2
+≤
+1
+,
+ 
+−
+x
+1
+≤
+−
+1
+,
+ 
+−
+x
+2
+≤
+−
+1
+}
+{x 
+1
+​
+ +x 
+2
+​
+ ≤1, −x 
+1
+​
+ ≤−1, −x 
+2
+​
+ ≤−1} refuted by exact Farkas ray 
+y
+=
+(
+1
+,
+1
+,
+1
+)
+⊤
+y=(1,1,1) 
+⊤
+ , 
+y
+⊤
+A
+=
+0
+y 
+⊤
+ A=0, 
+y
+⊤
+b
+=
+−
+1
+<
+0
+y 
+⊤
+ b=−1<0; (b) MILP 
+{
+2
+x
+1
++
+2
+x
+2
+=
+1
+,
+ 
+x
+i
+∈
+Z
+}
+{2x 
+1
+​
+ +2x 
+2
+​
+ =1, x 
+i
+​
+ ∈Z}.
+
+DEFINITIVE_INFEASIBILITY_CERTIFIED (exit 2): ExactFarkasViprCert (0x2A) checked by Rust exact 
+Q
+Q Farkas / SCIP 10.0 + CakeML/HOL4 VIPR checker (Tier-2) and Lean linarith/omega (Tier-1).
+M-PC5	Positive Control: Continuous Nonlinear Root (Krawczyk)	
+f
+(
+x
+)
+=
+x
+3
+−
+2
+x
+−
+5
+=
+0
+f(x)=x 
+3
+ −2x−5=0 on 
+X
+=
+[
+2.09455
+,
+2.09456
+]
+X=[2.09455,2.09456]. Krawczyk yields 
+K
+(
+X
+)
+=
+[
+2.094551481521147
+,
+ 
+2.094551481577445
+]
+⊂
+int
+⁡
+(
+X
+)
+K(X)=[2.094551481521147, 2.094551481577445]⊂int(X) with 
+ρ
+max
+⁡
+≈
+5.63
+×
+10
+−
+6
+<
+1
+ρ 
+max
+​
+ ≈5.63×10 
+−6
+ <1.
+
+CERTIFIED_MODEL_FOUND (exit 0): IntervalKrawczykWitnessCert (0x72) verified in pure-Rust outward-rounded interval core and lifted to TIER_1_LEAN_KERNEL via LeanCert / Banach contraction.
+
+M-PC6	Impossibility Control: Unbounded Structural Proof (grind)	
+Prove 
+¬
+∃
+x
+,
+y
+,
+z
+∈
+Z
+,
+ 
+x
+2
++
+y
+2
+=
+4
+z
++
+3
+¬∃x,y,z∈Z, x 
+2
+ +y 
+2
+ =4z+3 over unbounded 
+Z
+Z via modular invariant 
+∀
+n
+∈
+Z
+,
+ 
+n
+2
+mod
+4
+∈
+{
+0
+,
+1
+}
+∀n∈Z, n 
+2
+ mod4∈{0,1}.
+
+DEFINITIVE_INFEASIBILITY_CERTIFIED (exit 2): emits PartialObstructionLemma (0x2F) + LeanKernelRefutationCert (0x27) discharged via grind/omega, audited by SafeVerify + Comparator.
+  
+Part 5: Minimal /tmp Vertical-Slice Pre-Test Specification (Core Half)
+Following the /tmp pre-test protocol that de-risked metafax-agent prior to production repository creation, build a self-contained vertical slice in /tmp/mathfax_core_slice/ (zero edits to existing -fax repositories, zero live LLM API calls) proving that the Layer 0–2 verification core operates end-to-end across two heterogeneous external solver families verified inside isolated Lean 4 subprocesses.   
+
+5.1 Slice Architecture and Step-by-Step Build Scope
+Borrowed Layer 0/1 Foundation (Read-Only Reference Copy): Copy storage/sealing.py (extended with collision-free tags 0x27–0x2F and 0x70–0x77), storage/state_db.py (SQLite WAL), RFC 8785 JCS serializer, and sandbox/runner.py + sandbox/limits.py (OS resource limits and scrubbed environment) into /tmp/mathfax_core_slice/.
+
+Pinned Lean 4 Toolchain Workspace: Initialize /tmp/mathfax_core_slice/lean_ws/ pinned to leanprover/lean4:v4.36.0 (fetching prebuilt Mathlib caches via lake exe cache get), SafeVerify, an independent kernel checker (nanoda or Comparator), and the Lean SOS.Verifier module (Apache-2.0, decide +kernel, zero csdp-ffi required for checking).   
+
+Heterogeneous Sandboxed Solver Leg 1 (Combinatorial / Finite Algebra — CaDiCaL 3.1.0): Execute inside sandbox/sat_worker.py (2 GB RSS, 10 s CPU cap) to produce (a) Primal finite witnesses (Size-3 non-associative commutative unital magma + 
+K
+5
+K 
+5
+​
+  Ramsey 2-coloring) and (b) a native LRAT proof for 
+K
+6
+K 
+6
+​
+  Ramsey UNSAT verified by cake_lpr (Tier-2) and Lean kernel decide +kernel replay (Tier-1).
+
+Heterogeneous Sandboxed Solver Leg 2 (Semialgebraic & Exact Rational — Clarabel.rs + Rust exact 
+Q
+Q Peyrl–Parrilo/Farkas): Build a minimal Rust binary (crates/slice_runtime/) combining Clarabel.rs PSDTriangleConeT, exact rational LDLᵀ + Lagrange four-square rounding, and exact 
+Q
+Q Farkas verification (dashu) to emit exact Putinar certificates for 
+{
+1
+−
+x
+2
+−
+y
+2
+≥
+0
+,
+ 
+x
+y
+−
+3
+4
+≥
+0
+}
+{1−x 
+2
+ −y 
+2
+ ≥0, xy− 
+4
+3
+​
+ ≥0} (replayed in Lean 4 via decide +kernel) and exact Farkas rays for 
+{
+x
+1
++
+x
+2
+≤
+1
+,
+ 
+x
+1
+≥
+1
+,
+ 
+x
+2
+≥
+1
+}
+{x 
+1
+​
+ +x 
+2
+​
+ ≤1, x 
+1
+​
+ ≥1, x 
+2
+​
+ ≥1} (replayed in Lean 4 via linarith).
+
+End-to-End Verification & Offline Audit (slice_audit.py): Compile each MathProblemSpec (0x01) + LeanTargetSpec (0x02), run the 5-stage Autoformalization Anti-Drift Gate (0x14), seal INIT_LOCK (0x07), execute Solver Legs 1 & 2, reconstruct Lean proofs in isolated subprocesses, validate through cold SafeVerify + standard-3 axiom whitelist, and seal MATH_DOSSIER.md (0x16).
+
+5.2 Quantitative Go / No-Go Exit Criteria
+Before initializing the production mathfax-agent repository (and before layering Part 2's Layer 3/4 Primal–Dual agent controller on top), /tmp/mathfax_core_slice/ must clear all eight offline exit gates:
+
+Gate ID	Verification Check	Hard Pass Criterion
+S1	Primal Finite-Structure Certification (M-PC1, M-PC2a)	Both Size-3 magma and K 
+5
+​
+  coloring certify TIER_1_LEAN_KERNEL (CERTIFIED_MODEL_FOUND, exit 0) with #print axioms ⊆ {propext, Classical.choice, Quot.sound} and zero sorry.
+S2	Heterogeneous Dual Infeasibility into Lean 4 (M-PC2b, M-PC3a, M-PC4a)	K 
+6
+​
+  Ramsey LRAT, Putinar SOS (−1=2(x−y) 
+2
+ +2(1−x 
+2
+ −y 
+2
+ )+4(xy− 
+4
+3
+​
+ )), and exact Q Farkas all certify DEFINITIVE_INFEASIBILITY_CERTIFIED (exit 2) inside isolated subprocesses with zero external-solver trust.
+S3	Adversarial Trap Rejection (M-AG1, M-AG2, M-AG3, M-AG5)	native_decide submission rejected by Φ 
+pure
+​
+ ; Nat subtraction drift caught pre-lock; float64 SDP trap p 
+ε
+​
+ (x) rejected by exact LDLᵀ; bounded Pell LRAT UNSAT restricted strictly to PartialObstructionLemma (INCONCLUSIVE_OPEN_BOUNDARY, exit 5).
+S4	Empirical SDP Rounding Benchmark (Clarabel.rs vs. CSDP)	Measure wall-clock latency, rounding success rate, and maxRoundingDenomLog2 across 10 small Putinar SOS targets (including M-PC3a and Artin-lifted Motzkin M-AG4) to verify Clarabel.rs Apache-2.0 meets or exceeds CSDP reliability before locking the production crate.
+S5	Deterministic Cryptographic Replay & Tamper Rejection	Two independent runs yield bit-identical RFC 8785 JCS + BLAKE3 digests (0x01, 0x02, 0x07, 0x16, 0x28, 0x2A, 0x2B, 0x70); flipping any 1 byte in MATH_DOSSIER.md or any certificate triggers FATAL_INTEGRITY_HALT (exit 6) under offline slice_audit.py.
+S6	Subprocess Isolation & Latency Budget	AST scan confirms zero in-process exec/eval/sympify; warm REPL probe latency ≤2.0 s; cold SafeVerify certification latency ≤15.0 s per theorem on local workstation hardware; RSS strictly bounded beneath configured worker caps.
+S7	Layer DAG & Frozen Core Enforcement	test_import_dag.py and test_frozen_core.py pass 100%, confirming strict downward imports across Layers 0–2 and Merkle-root lock stability.
+S8	License & Cross-Platform Portability Audit	All bundled binaries and Rust crates confirmed MIT / Apache-2.0 / BSD (plus dynamically isolated LGPL-2.1+ FLINT/Arb where enabled); zero GPL binaries linked; clean offline execution on both Linux and macOS.
