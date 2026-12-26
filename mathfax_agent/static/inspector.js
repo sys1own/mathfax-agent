@@ -100,6 +100,9 @@
         + (passed ? "Nothing has been searched. Read the Lean statement: it is what will be proved or refuted."
           : "The gate rejected this statement, so it cannot be approved. Edit the request and plan again.")
       : card.message;
+    $("review-claim").hidden = !card.claim;
+    $("review-claim").textContent = card.claim
+      ? `${card.claim}${card.claim_note ? ` \u2014 ${card.claim_note}` : ""}` : "";
     $("review-lean").textContent = card.lean_source || "";
     const goals = $("review-goals");
     fill(goals, []);

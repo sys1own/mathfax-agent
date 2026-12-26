@@ -21,6 +21,19 @@ R N Spec Sat SatQ Proper PrimalGoal DualGoal ParametricGoal and or not gcd
 
 FLIP = {"==": "!=", "!=": "==", "<": ">=", "<=": ">", ">": "<=", ">=": "<"}
 
+# The sorts the Lean emitter states faithfully for each class. Anything else would be silently retyped
+# (a `Real` into `Int`, an `Int` into `Rat` or an ordered ring), so it is refused.
+SORTS_BY_CLASS = {
+    ProblemClass.FINITE_ALGEBRA: ("Carrier",),
+    ProblemClass.HYPERGRAPH_COLORING: (),
+    ProblemClass.INTEGER_SYSTEM: ("Int", "Nat"),
+    ProblemClass.REAL_SEMIALGEBRAIC: ("Real",),
+    ProblemClass.POLYNOMIAL_IDEAL: ("Real",),
+    ProblemClass.REAL_ROOT: ("Real",),
+    ProblemClass.FUNCTIONAL_EQUATION: ("Int",),  # core Lean has no reals, and a function on Rat is not one on R
+}
+BOUNDED_CLASSES = (ProblemClass.INTEGER_SYSTEM, ProblemClass.REAL_SEMIALGEBRAIC)  # where bounds are emitted
+
 
 # polynomials
 def p_const(c: Fraction | int, n: int) -> Poly:
@@ -179,6 +192,13 @@ class CompiledProblem:
                 if strict:
                     raise
                 del out[before:]
+        if self.problem_class is ProblemClass.REAL_SEMIALGEBRAIC:  # declared bounds are hypotheses of the statement
+            for name, (lo, hi) in self.bounds.items():
+                x, n = p_var(names.index(name), len(names)), len(names)
+                if lo is not None:
+                    out.append(Atom(f"lower_{name}", ">=", p_add(x, p_const(lo, n), -1)))
+                if hi is not None:
+                    out.append(Atom(f"upper_{name}", ">=", p_add(p_const(hi, n), x, -1)))
         return out
 
 
@@ -209,6 +229,12 @@ def compile_problem(spec: MathProblemSpec) -> CompiledProblem:
     bad = sorted(set(symbols) & RESERVED) + (["n"] if finite and "n" in symbols else [])
     if bad:
         raise SpecError(f"reserved symbol names: {bad}")
+    mistyped = [f"{s.name}: {s.sort}" for s in spec.symbols if s.sort not in SORTS_BY_CLASS[cls]]
+    if mistyped:
+        allowed = " or ".join(SORTS_BY_CLASS[cls])
+        raise SpecError(f"{cls.value} states its symbols over {allowed} only and never retypes a declared sort; "
+                        f"got {mistyped}", "UNSUPPORTED_DOMAIN" if cls is ProblemClass.FUNCTIONAL_EQUATION
+                        else "SORT_CLASS_MISMATCH")
     operations = tuple(s for s in spec.symbols if s.kind in ("OPERATION", "FUNCTION"))
     for s in operations:
         if s.arity < 1:
@@ -224,6 +250,8 @@ def compile_problem(spec: MathProblemSpec) -> CompiledProblem:
                 hi = None if s.upper is None else int(s.upper)
             except ValueError as exc:
                 raise SpecError(f"bounds of {s.name} must be integers") from exc
+            if cls not in BOUNDED_CLASSES or s.kind != "VARIABLE":
+                raise SpecError(f"bounds of {s.name} cannot be stated for {cls.value}; write them as constraints")
             bounds[s.name] = (lo, hi)
 
     constraints = []
@@ -246,13 +274,17 @@ def compile_problem(spec: MathProblemSpec) -> CompiledProblem:
                     raise SpecError(f"{decl.axiom_id}: {node.value!r} is not a declared {len(node.args)}-ary symbol")
         constraints.append(Constraint(decl, ast))
 
-    if finite:
-        if any(s.kind == "VARIABLE" and s.sort != "Carrier" for s in spec.symbols):
-            raise SpecError("FINITE_ALGEBRA constants must have sort Carrier")
-    elif any(c.decl.forall or c.decl.exists for c in constraints) and cls is not ProblemClass.FUNCTIONAL_EQUATION:
+    quantified = any(c.decl.forall or c.decl.exists for c in constraints)
+    if quantified and not finite and cls is not ProblemClass.FUNCTIONAL_EQUATION:
         raise SpecError("quantified constraints are supported for FINITE_ALGEBRA and FUNCTIONAL_EQUATION only")
     if cls is ProblemClass.REAL_ROOT and (len(var_names) != 1 or len(constraints) != 1 or len(spec.root_box) != 1):
         raise SpecError("REAL_ROOT takes one variable, one equation and one root_box interval")
+    if cls is ProblemClass.REAL_ROOT:  # a sign change certifies a root of a polynomial equation and of nothing else
+        ast = constraints[0].ast
+        if ast.op != "==":
+            raise SpecError("REAL_ROOT takes an equation; decide inequalities as REAL_SEMIALGEBRAIC")
+        for side in ast.args:
+            p_from_ast(side, list(var_names))
     if cls is ProblemClass.HYPERGRAPH_COLORING and (spec.symbols or constraints):
         raise SpecError("HYPERGRAPH_COLORING is described by `structure` alone")
     return CompiledProblem(spec, tuple(constraints), var_names, operations, bounds)

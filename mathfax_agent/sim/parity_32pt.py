@@ -26,7 +26,9 @@ def atoms_agree(cp: CompiledProblem, seed: str) -> bool:
     test = {"==": lambda v: v == 0, "!=": lambda v: v != 0, ">=": lambda v: v >= 0, ">": lambda v: v > 0}
     for point in sample_points(seed, len(names)):
         env = dict(zip(names, point, strict=True))
-        direct = all(evaluate(c.ast, env) for c in cp.constraints)
+        within = all((lo is None or env[v] >= lo) and (hi is None or env[v] <= hi)
+                     for v, (lo, hi) in cp.bounds.items())
+        direct = within and all(evaluate(c.ast, env) for c in cp.constraints)
         if direct != all(test[a.rel](p_eval(a.poly, point)) for a in atoms):
             return False
     return True

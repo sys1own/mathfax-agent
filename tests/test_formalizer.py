@@ -14,7 +14,7 @@ from mathfax_agent.schemas.errors import PreflightRefused, SpecError
 from mathfax_agent.schemas.mathir import MathProblemSpec
 
 SQUARE = {
-    "spec_id": "square", "problem_class": "INTEGER_SYSTEM",
+    "spec_id": "square", "problem_class": "INTEGER_SYSTEM", "claim_shape": "EXISTS",
     "symbols": [{"name": "x", "sort": "Int", "lower": "0", "upper": "9"}],
     "constraints": [{"axiom_id": "eq", "expr": "x^2 == 49"}],
     "sanity_cases": [{"case_id": f"c{i}", "expected_satisfies": x == 7, "assignment": {"x": x}}

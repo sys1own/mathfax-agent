@@ -20,6 +20,8 @@ from mathfax_agent.docs_writer.publish import publish
 from mathfax_agent.frozen_core.capabilities import CAPABILITIES
 from mathfax_agent.frozen_core.mathir_compiler import compile_problem
 from mathfax_agent.sandbox import lean_worker, rust_worker, sat_worker
+from mathfax_agent.schemas.certificates import BaseModelWitnessCert
+from mathfax_agent.schemas.claims import claim_outcome, claim_statement
 from mathfax_agent.schemas.errors import MathfaxError, SpecError
 from mathfax_agent.schemas.mathir import MathProblemSpec
 from mathfax_agent.storage.frozen_lock import verify_lock
@@ -87,10 +89,14 @@ def _finish(workspace: str, result: RunResult) -> None:
         formalised = db.get("spec") is not None
         pending = db.get("target") if result.verdict == "PAUSED_AWAITING_SPEC_APPROVAL" else None
         findings = db.get("audit", {}).get("findings", []) if pending else []
+        spec = db.get("spec") or {}
+        witness = next((c.witness for c in RunStore(db).certificates() if isinstance(c, BaseModelWitnessCert)), None)
     finally:
         db.close()
     if formalised:
         publish(workspace, result)
+    if claim_statement(spec):
+        click.echo(f"claim: {claim_statement(spec)}")
     if pending:
         click.echo("\nFormal statement to approve:\n" + pending["source"])
         click.echo(f"existence:     {pending.get('primal_goal')}\n"
@@ -100,6 +106,8 @@ def _finish(workspace: str, result: RunResult) -> None:
                 click.echo(f"warning: {finding['code']}: {finding['detail']}")
     click.echo(f"verdict={result.verdict} reason={result.reason_code} exit={result.exit_code} "
                f"cycles={result.cycles} certificates={len(result.certificates)} spent_usd={result.settled_usd:.6f}")
+    if claim_statement(spec) and not pending:
+        click.echo(claim_outcome(spec, result.verdict, witness))
     if result.message not in ("certified", ""):
         click.echo(result.message)
     sys.exit(result.exit_code)

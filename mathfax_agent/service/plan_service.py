@@ -6,6 +6,7 @@ from typing import Any
 
 from mathfax_agent.control.live_pipeline import start_run
 from mathfax_agent.control.preflight_scope import preflight
+from mathfax_agent.schemas.claims import claim_statement
 from mathfax_agent.schemas.errors import MathfaxError
 from mathfax_agent.service.errors import ServiceError
 from mathfax_agent.service.project_service import ProjectStore
@@ -57,6 +58,8 @@ class PlanService:
             "parametric_goal": target.get("parametric_goal"), "findings": audit["findings"],
             "sanity_transcript": audit["sanity_transcript"], "sanity_cases": spec["sanity_cases"],
             "assumptions_ledger": spec["assumptions_ledger"], "clarifications": questions, "spec": spec,
+            "claim": claim_statement(spec),
+            "claim_note": "the run searches for a counterexample" if spec.get("claim_shape") == "UNIVERSAL" else "",
             "constraints": constraints_tex(spec),
             "spec_digest": plan["spec_digest"] if plan and plan["valid"] else None,
             "assumptions_digest": plan["assumptions_digest"] if plan and plan["valid"] else None,

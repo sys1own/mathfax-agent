@@ -8,7 +8,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 LEAN_TOOLCHAIN_PIN = "leanprover/lean4:v4.36.0"
 MATHLIB_PIN = "NONE_CORE_INIT_ONLY"
@@ -37,6 +37,13 @@ class EngineId(str, Enum):
 
 TaskMode = Literal["EXISTENCE_SYNTHESIS", "REFUTATION_PROOF", "PRIMAL_DUAL_DECIDE", "PARAMETRIC_FAMILY_SYNTHESIS"]
 Role = Literal["BACKGROUND_HYPOTHESIS", "TARGET_PREDICATE", "NON_DEGENERACY_GUARD"]
+# What the request asserts, so that "a model was found" can be read as the claim being proved or refuted.
+ClaimShape = Literal["EXISTS", "UNIVERSAL", "NONEXISTENCE"]
+# The constraint of a UNIVERSAL claim that states "the conclusion fails"; the others are its hypotheses.
+NEGATED_CONCLUSION = "negated_conclusion"
+# The sort an omitted `sort` means in each class. A declared sort is never changed.
+_OMITTED_SORT = {"FINITE_ALGEBRA": "Carrier", "REAL_SEMIALGEBRAIC": "Real", "POLYNOMIAL_IDEAL": "Real",
+                 "REAL_ROOT": "Real"}
 
 
 class _Frozen(BaseModel):
@@ -95,6 +102,7 @@ class MathProblemSpec(_Frozen):
     spec_id: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_]{0,47}$")
     problem_class: ProblemClass
     task_mode: TaskMode = "PRIMAL_DUAL_DECIDE"
+    claim_shape: ClaimShape | None = None
     directive_text: str = Field(default="", max_length=2000)
     symbols: tuple[SymbolDecl, ...] = ()
     constraints: tuple[AxiomConstraint, ...] = ()
@@ -105,6 +113,26 @@ class MathProblemSpec(_Frozen):
     assumptions_ledger: tuple[AssumptionEntry, ...] = ()
     lean_toolchain_pin: Literal["leanprover/lean4:v4.36.0"] = LEAN_TOOLCHAIN_PIN
     mathlib_commit_sha: Literal["NONE_CORE_INIT_ONLY"] = MATHLIB_PIN
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_sorts(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        declared = data.get("problem_class")
+        default = _OMITTED_SORT.get(str(getattr(declared, "value", declared)))
+        symbols = data.get("symbols")
+        if default and isinstance(symbols, (list, tuple)):
+            data = {**data, "symbols": [{**s, "sort": default} if isinstance(s, dict) and "sort" not in s else s
+                                        for s in symbols]}
+        return data
+
+    @model_serializer(mode="wrap")
+    def _omit_unstated_claim(self, handler: Any) -> dict[str, Any]:
+        data = handler(self)
+        if data.get("claim_shape") is None:  # keeps the seal of a specification that states no claim shape
+            data.pop("claim_shape", None)
+        return data
 
     @model_validator(mode="after")
     def _shape(self) -> MathProblemSpec:

@@ -11,6 +11,7 @@ import re
 
 from mathfax_agent.control.run_store import RunStore
 from mathfax_agent.schemas.certificates import BaseModelWitnessCert, Certificate, PartialObstructionLemma
+from mathfax_agent.schemas.claims import claim_outcome, claim_statement
 from mathfax_agent.schemas.trust_tiers import TrustTier
 from mathfax_agent.storage.sealing import SealTag, seal_bytes
 from mathfax_agent.storage.state_db import StateDB
@@ -49,6 +50,15 @@ def _certificate(cert: Certificate) -> str:
         statement = cert.evidence.get("goal_statement") or cert.statement
         lines += ["", fenced(statement, "lean")]
     return "\n".join(lines)
+
+
+def _claim(spec: dict, verdict: dict, witnesses: list) -> list[str]:
+    """What the verdict means for what was asked; nothing when the specification states no claim shape."""
+    statement = claim_statement(spec)
+    if statement is None:
+        return []
+    outcome = claim_outcome(spec, verdict["verdict"], witnesses[0].witness if witnesses else None)
+    return ["## Claim", "", fenced(statement), "", f"**{outcome}**", ""]
 
 
 def _audit_table(db: StateDB) -> str:
@@ -94,6 +104,7 @@ def render(db: StateDB) -> str:
         f"- Reason code: `{verdict['reason_code']}`",
         f"- Probe cycles: {cycles[-1][0].cycle_index if cycles else 0}",
         "",
+        *_claim(spec, verdict, witnesses),
         "## Locked problem",
         "",
         f"- INIT_LOCK (0x07): `{db.get('init_lock_seal') or 'not sealed'}`",

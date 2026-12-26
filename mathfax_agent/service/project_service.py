@@ -20,6 +20,7 @@ from mathfax_agent.control.run_store import RunStore
 from mathfax_agent.governance.budget_governor import usage_totals
 from mathfax_agent.governance.primal_dual_engine import p_impossible
 from mathfax_agent.schemas.certificates import BaseModelWitnessCert
+from mathfax_agent.schemas.claims import claim_outcome, claim_statement
 from mathfax_agent.schemas.exit_codes import VERDICT_EXIT
 from mathfax_agent.service.errors import ServiceError, not_found
 from mathfax_agent.storage.state_db import DB_NAME, StateDB
@@ -113,7 +114,7 @@ class ProjectStore:
         out: dict[str, Any] = {
             "verdict": None, "reason_code": "", "message": "", "cycles": 0, "settled_usd": 0.0, "cap_usd": None,
             "locked": False, "formalised": False, "problem_class": None, "task_mode": None, "certificates": [],
-            "telemetry": None,
+            "telemetry": None, "claim": None, "claim_outcome": None,
         }
         if not self.has_state(project_id):
             return out
@@ -134,6 +135,11 @@ class ProjectStore:
                     "cert_id": c.cert_id, "kind": c.cert_kind, "tier": c.trust_tier.value,
                     "witness": c.witness if isinstance(c, BaseModelWitnessCert) else None,
                 } for c in store.certificates()])
+            if spec:
+                witness = next((c["witness"] for c in out["certificates"] if c["witness"]), None)
+                out["claim"] = claim_statement(spec)
+                if out["verdict"] not in (None, "PAUSED_AWAITING_SPEC_APPROVAL"):
+                    out["claim_outcome"] = claim_outcome(spec, out["verdict"], witness)
             if cycles:
                 receipt, meta, packet = cycles[-1]
                 out["telemetry"] = {
@@ -169,7 +175,7 @@ class ProjectStore:
             "note": error["detail"] if error else ledger["message"], "running": project_id in self.running,
             "resumable": resumable, "plan_valid": bool(meta.get("plan") and meta["plan"]["valid"]),
             **{k: ledger[k] for k in ("cycles", "settled_usd", "cap_usd", "locked", "formalised", "problem_class",
-                                      "task_mode", "certificates", "telemetry")},
+                                      "task_mode", "certificates", "telemetry", "claim", "claim_outcome")},
         }
 
     def get(self, project_id: str) -> dict[str, Any]:

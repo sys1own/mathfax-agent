@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from mathfax_agent.frozen_core.expr_parser import Node
+from collections.abc import Iterator
+
+from mathfax_agent.frozen_core.expr_parser import COMPARISONS, Node
 from mathfax_agent.frozen_core.mathir_compiler import CompiledProblem
 from mathfax_agent.schemas.certificates import GateFinding
 from mathfax_agent.schemas.mathir import ProblemClass
@@ -16,6 +18,21 @@ def _is_natural(node: Node, cp: CompiledProblem) -> bool:
     """Would Lean elaborate this term in `Nat`? (at least one Nat variable, no Int variable)"""
     sorts = {cp.sort_of(str(n.value)) for n in node.walk() if n.op == "var"}
     return "Nat" in sorts and "Int" not in sorts
+
+
+def _elaborated(node: Node, cp: CompiledProblem, in_nat: bool = False) -> Iterator[tuple[Node, bool]]:
+    """Every node with whether Lean reads it in `Nat`, typing top-down from the enclosing comparison.
+
+    A comparison with no variable of another type and no call elaborates its numerals as `Nat`, so `(0 - 5)` is 0
+    there although it has no variable at all. An argument of a call takes the parameter's type instead."""
+    if node.op in COMPARISONS:
+        in_nat = not any(n.op == "call" or (n.op == "var" and cp.sort_of(str(n.value)) != "Nat")
+                         for n in node.walk())
+    elif node.op == "call":
+        in_nat = False
+    yield node, in_nat
+    for arg in node.args:
+        yield from _elaborated(arg, cp, in_nat)
 
 
 def _constant(node: Node) -> int | None:
@@ -40,8 +57,6 @@ def _conjuncts(node: Node) -> list[Node]:
 
 def lint(cp: CompiledProblem) -> list[GateFinding]:
     out: list[GateFinding] = []
-    ledger = cp.spec.assumptions_ledger
-    domain_approved = any(a.hazard_class == "DOMAIN_TYPE" and a.human_approved for a in ledger)
     for c in cp.constraints:
         axiom = c.decl.axiom_id
         bound = set(c.decl.forall)
@@ -50,12 +65,18 @@ def lint(cp: CompiledProblem) -> list[GateFinding]:
                 out.append(_finding("REJECT", "SELF_DEFEATING_QUANTIFIER",
                                     f"{axiom}: false whenever the quantified variables are equal, so nothing can "
                                     "satisfy it; a law that merely fails somewhere needs `exists`"))
-        for node in c.ast.walk():
-            if node.op == "-" and _is_natural(node, cp):
-                out.append(_finding("WARNING" if domain_approved else "REJECT", "NAT_SUB_TRUNCATION",
-                                    f"{axiom}: subtraction over Nat saturates at 0; declare the variables Int"))
-            if node.op == "neg" and _is_natural(node, cp):
+        for node, in_nat in _elaborated(c.ast, cp):
+            natural = in_nat or _is_natural(node, cp)
+            if node.op == "-" and natural:  # no approval in the specification can change what Lean computes
+                out.append(_finding("REJECT", "NAT_SUB_TRUNCATION",
+                                    f"{axiom}: subtraction over Nat saturates at 0; declare the variables Int, "
+                                    "or write the value of a literal difference"))
+            if node.op == "neg" and natural:
                 out.append(_finding("REJECT", "NAT_NEGATION", f"{axiom}: negation over Nat does not exist"))
+            if node.op == "/" and in_nat and cp.problem_class in (ProblemClass.REAL_SEMIALGEBRAIC,
+                                                                 ProblemClass.POLYNOMIAL_IDEAL):
+                out.append(_finding("REJECT", "NAT_DIVISION",
+                                    f"{axiom}: a comparison of literals only divides in Nat"))
             if node.op in ("/", "%") and cp.problem_class is not ProblemClass.HYPERGRAPH_COLORING:
                 denominator = _constant(node.args[1])
                 if denominator is None or denominator == 0:

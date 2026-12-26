@@ -134,7 +134,7 @@ def recon(cp: CompiledProblem, known: Knowledge, max_n: int = 0) -> Execution:
     if point.candidates:
         return _one(point)
     linear = all(p_degree(a.poly) <= 1 for a in cp.atoms(strict=False))
-    return Execution((point, sos.farkas(cp) if linear else sos.refute(cp, (2,))))
+    return Execution((point, sos.farkas(cp) if linear else sos.refute(cp, (2,), multipliers=True)))
 
 
 def _coloring(cp: CompiledProblem, p: LocalProbeProposal) -> Execution:

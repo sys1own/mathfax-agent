@@ -327,6 +327,9 @@
       const exit = view.exit_code === null ? "" : `exit ${view.exit_code}`;
       $("verdict-exit").textContent = [view.reason_code === view.status ? "" : view.reason_code, exit]
         .filter(Boolean).join(" \u00B7 ");
+      $("verdict-claim").hidden = !view.claim;
+      $("verdict-claim").textContent = view.claim
+        ? `${view.claim_outcome ? `${view.claim_outcome}. ` : ""}${view.claim}` : "";
       $("verdict-note").textContent = view.note;
       $("resume-btn").hidden = !view.resumable;
     }

@@ -114,14 +114,7 @@ def _integer(cp: CompiledProblem) -> str:
     for n in names:
         groups.setdefault("Nat" if cp.sort_of(n) == "Nat" else "Int", []).append(n)
     binders = " ".join(f"({' '.join(v)} : {t})" for t, v in groups.items())
-    parts = []
-    for n in names:
-        lo, hi = cp.bounds.get(n, (None, None))
-        if lo is not None:
-            parts.append(f"({_numeral(lo)} ≤ {n})")
-        if hi is not None:
-            parts.append(f"({n} ≤ {_numeral(hi)})")
-    parts += [expr_to_lean(c.ast) for c in cp.constraints]
+    parts = _bounds(cp, names) + [expr_to_lean(c.ast) for c in cp.constraints]
     ordered = " ".join(x for v in groups.values() for x in v)
     return _wrap(
         f"def Sat {binders} : Prop :=\n    {_conj(parts)}\n"
@@ -138,8 +131,19 @@ def _ring_hypotheses(cp: CompiledProblem, names: list[str], ring: str) -> list[s
     return out
 
 
+def _bounds(cp: CompiledProblem, names: list[str]) -> list[str]:
+    out = []
+    for n in names:
+        lo, hi = cp.bounds.get(n, (None, None))
+        if lo is not None:
+            out.append(f"({_numeral(lo)} ≤ {n})")
+        if hi is not None:
+            out.append(f"({n} ≤ {_numeral(hi)})")
+    return out
+
+
 def _rational_primal(cp: CompiledProblem, names: list[str]) -> str:
-    parts = [expr_to_lean(c.ast) for c in cp.constraints]
+    parts = _bounds(cp, names) + [expr_to_lean(c.ast) for c in cp.constraints]
     binders = f"({' '.join(names)} : Rat)"
     return (f"def SatQ {binders} : Prop :=\n    {_conj(parts)}\n"
             f"def PrimalGoal : Prop := ∃ {' '.join(names)} : Rat, SatQ {' '.join(names)}\n")
