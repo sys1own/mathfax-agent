@@ -10,6 +10,7 @@ from mathfax_agent.consistency.autoformalization_gate import run_gate
 from mathfax_agent.control.formalizer import formalise, normalise
 from mathfax_agent.control.live_pipeline import RunOptions, resume_run, start_run
 from mathfax_agent.control.preflight_scope import preflight
+from mathfax_agent.docs_writer.publish import publish
 from mathfax_agent.schemas.errors import PreflightRefused, SpecError
 from mathfax_agent.schemas.mathir import MathProblemSpec
 
@@ -74,6 +75,7 @@ def test_revised_specification_is_never_approved_in_advance(tmp_path) -> None:
     workspace = tmp_path / "w"
     paused = start_run(REQUEST, workspace, RunOptions(), approve=True, provider_factory=lambda *_: model)
     assert paused.verdict == "PAUSED_AWAITING_SPEC_APPROVAL" and "rewrote" in paused.message
+    publish(workspace, paused)
     # approving after having seen it goes through, and the audit keeps the history
     done = resume_run(workspace, approve=True, provider_factory=lambda *_: model, max_cycles=0)
     assert done.verdict != "PAUSED_AWAITING_SPEC_APPROVAL"

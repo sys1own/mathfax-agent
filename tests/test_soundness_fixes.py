@@ -14,6 +14,7 @@ from mathfax_agent.consistency.claim_check import universal_claim
 from mathfax_agent.consistency.lean_hazard_linter import lint
 from mathfax_agent.control.formalizer import formalise, negate_conclusion
 from mathfax_agent.control.live_pipeline import RunOptions, resume_run, start_run
+from mathfax_agent.docs_writer.publish import publish
 from mathfax_agent.frozen_core.lean_emitter import emit
 from mathfax_agent.frozen_core.mathir_compiler import SORTS_BY_CLASS, compile_problem
 from mathfax_agent.sandbox import lean_worker
@@ -179,7 +180,9 @@ def _run(tmp_path, request: str, *drafts: dict):
     workspace = tmp_path / "w"
     paused = start_run(request, workspace, RunOptions(), provider_factory=lambda *_: model)
     assert paused.verdict == "PAUSED_AWAITING_SPEC_APPROVAL", paused.message
+    publish(workspace, paused)
     done = resume_run(workspace, approve=True, provider_factory=lambda *_: model, max_cycles=0)
+    publish(workspace, done)
     db = StateDB(workspace, read_only=True)
     try:
         return done, db.get("spec"), db.get("target")["source"]
@@ -194,8 +197,8 @@ def test_a_false_universal_claim_is_refuted_and_never_certified_true(tmp_path) -
     outcome = claim_outcome(spec, done.verdict, {"assignment": {"n": "0"}})
     assert outcome == "CLAIM REFUTED by a counterexample: n = 0"
     assert claim_statement(spec) == "For every n: n^2 > n + 5"
-    dossier = (tmp_path / "w" / "MATH_DOSSIER.md").read_text() if (tmp_path / "w" / "MATH_DOSSIER.md").exists() else ""
-    assert "CLAIM PROVED" not in dossier
+    dossier = (tmp_path / "w" / "MATH_DOSSIER.md").read_text()
+    assert "CLAIM REFUTED by a counterexample" in dossier and "CLAIM PROVED" not in dossier
 
 
 def test_searching_for_an_instance_of_a_universal_claim_is_rejected() -> None:

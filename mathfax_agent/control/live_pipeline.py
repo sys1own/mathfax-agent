@@ -23,6 +23,7 @@ from mathfax_agent.consistency.certificate_admitter import CertificateAdmitter
 from mathfax_agent.control import context_compiler as cc
 from mathfax_agent.control.deepseek_provider import LazyDeepSeek, load_pricing
 from mathfax_agent.control.formalizer import formalise
+from mathfax_agent.control.ledger_check import verify_ledger
 from mathfax_agent.control.llm_two_stage import ProbeRequest, Provider, ScriptedProvider
 from mathfax_agent.control.meta_controller import MAX_UNUSABLE, next_mode, node_exhausted, stall_level
 from mathfax_agent.control.preflight_scope import preflight
@@ -52,6 +53,7 @@ from mathfax_agent.schemas.exit_codes import VERDICT_EXIT
 from mathfax_agent.schemas.lean_spec import InitLock, LeanTargetSpec
 from mathfax_agent.schemas.mathir import MathProblemSpec
 from mathfax_agent.storage.frozen_lock import verify_lock
+from mathfax_agent.storage.manifest import unseal
 from mathfax_agent.storage.sealing import SealTag, canonical_jcs, seal_jcs
 from mathfax_agent.storage.state_db import DB_NAME, StateDB
 
@@ -584,12 +586,14 @@ def resume_run(workspace: str | Path, approve: bool = False, budget_usd: float |
         config = db.get("config")
         if db.get("audit") is None:
             raise SpecError("the run stopped before a specification was formalised; start it again")
+        previous = db.get("verdict") or {}
+        verify_ledger(RunStore(db), workspace)  # never extend, or re-seal, a ledger that was edited
+        unseal(workspace, db)
         if budget_usd is not None:
             config["budget_usd"] = budget_usd
         if max_cycles is not None:
             config["max_cycles"] = max_cycles
         db.put("config", config)
-        previous = db.get("verdict") or {}
         options = RunOptions(**{f.name: config[f.name] for f in fields(RunOptions) if f.name in config})
         if not db.get("audit")["passed"]:
             return _result(db, workspace, "INCONCLUSIVE_OPEN_BOUNDARY", "AUTOFORMALIZATION_REJECTED",
@@ -632,7 +636,7 @@ def _locked_run(db: StateDB, workspace: str | Path, options: RunOptions, emit: E
     pipeline = Pipeline(store, spec, target, digest, lock.spec_seal, budget,
                         provider_factory(budget, options, emit), emit, options, control)
     emit({"type": "locked", "init_lock": digest})
-    result = _result(db, workspace, *pipeline.run())
-    emit({"type": "finished", "verdict": result.verdict, "exit_code": result.exit_code,
-          "usage": usage_totals(db)})
-    return result
+    verdict, reason, message = pipeline.run()
+    # reported before it is recorded: a listener that fails here must not leave a verdict that nothing sealed
+    emit({"type": "finished", "verdict": verdict, "exit_code": int(VERDICT_EXIT[verdict]), "usage": usage_totals(db)})
+    return _result(db, workspace, verdict, reason, message)

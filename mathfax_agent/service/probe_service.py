@@ -75,6 +75,8 @@ class ProbeService:
             if not isinstance(point, dict) or not point:
                 raise _bad("point must be a non-empty JSON object")
             _check_values(point)
+        if self.store.integrity(project_id)[0] == "TAMPERED":
+            raise ServiceError(409, "AUDIT_FAILED", "the project does not pass `mathfax audit`")
         view = self.store.get(project_id)
         if not view["locked"] or view["running"]:
             raise ServiceError(422, "NOT_PROBEABLE", "probes need a finished run with a sealed INIT_LOCK")
@@ -82,7 +84,7 @@ class ProbeService:
         try:
             audit(workspace, replay_proofs=False)
         except IntegrityError as exc:
-            raise ServiceError(422, "AUDIT_FAILED", "the project does not pass `mathfax audit`") from exc
+            raise ServiceError(409, "AUDIT_FAILED", "the project does not pass `mathfax audit`") from exc
         except MathfaxError as exc:
             raise ServiceError(422, "NOT_PROBEABLE", "the project has no published run to probe") from exc
         db = StateDB(workspace, read_only=True)

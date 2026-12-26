@@ -124,6 +124,7 @@ class RunManager:
                 or not assumptions_digest:
             raise ServiceError(400, "SPEC_DIGEST_REQUIRED",
                                "approval needs the spec_digest and assumptions_digest of the statement you reviewed")
+        self.store.require_intact(project_id)
         meta = self.store.read(project_id)
         plan = meta.get("plan")
         view = self.store.view(meta)
@@ -143,6 +144,7 @@ class RunManager:
         return self._launch(project_id, "approve")
 
     def resume(self, project_id: str, budget_usd: Any = None, confirm_increase: bool = False) -> dict[str, Any]:
+        self.store.require_intact(project_id)
         view = self.store.get(project_id)
         if view["status"] == AWAITING:
             raise ServiceError(409, "APPROVAL_REQUIRED", "this run is waiting for the formal statement to be approved")

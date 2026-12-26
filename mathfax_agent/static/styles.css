@@ -248,6 +248,15 @@ textarea.well-input { width: 100%; resize: vertical; line-height: 1.55; }
 .verdict-banner p { margin: 3px 0 0; color: var(--ink-soft); font-size: 12px; overflow-wrap: anywhere; }
 .claim-line { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
 .claim-line[hidden] { display: none; }
+.verdict-banner.tamper-wall { background: rgba(127, 29, 29, 0.34); border: 2px solid var(--halt); }
+.verdict-banner.tamper-wall strong { color: var(--halt); }
+.empty.tamper-wall { color: var(--halt); font-weight: 600; padding: 18px; border: 1px solid var(--halt);
+  border-radius: 6px; background: rgba(127, 29, 29, 0.28); }
+/* a workspace that fails its check keeps none of the colours that mean "certified" */
+.workspace[data-integrity="tampered"] .live-log-body li.ok .text { color: var(--ink-muted); }
+.workspace[data-integrity="tampered"] .inspector { border-color: rgba(239, 68, 68, 0.5); }
+.workspace[data-integrity="tampered"] .seal-glyph { display: none; }
+.download-card:disabled { opacity: 0.45; cursor: not-allowed; }
 .verdict-banner.verdict-model { background: var(--model-bg); border-color: var(--model-line); }
 .verdict-banner.verdict-proof { background: var(--proof-bg); border-color: var(--proof-line); }
 .verdict-banner.verdict-warn { background: var(--warn-bg); border-color: var(--warn-line); }

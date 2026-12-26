@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 from typing import Any
 
 from mathfax_agent.schemas.certificates import CERT_KINDS, Certificate
@@ -13,8 +14,20 @@ from mathfax_agent.schemas.control_contracts import (
     PrimalDualNode,
     ProgressReceipt,
 )
+from mathfax_agent.schemas.errors import IntegrityError
 from mathfax_agent.storage.sealing import canonical_jcs
 from mathfax_agent.storage.state_db import StateDB
+
+
+def _readable(method):
+    """A stored row that no longer parses is an integrity failure, whoever reads it."""
+    @functools.wraps(method)
+    def read(*args, **kwargs):
+        try:
+            return method(*args, **kwargs)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise IntegrityError(f"state.db holds a corrupt record ({method.__name__}: {type(exc).__name__})") from exc
+    return read
 
 
 class RunStore:
@@ -30,6 +43,7 @@ class RunStore:
              canonical_jcs(node.behavior_descriptor), node.visits, node.probe_attempts, node.q_value,
              node.certificate_blake3, canonical_jcs(node)))
 
+    @_readable
     def nodes(self) -> dict[str, PrimalDualNode]:
         rows = self.db.conn.execute("SELECT node_id, payload_jcs FROM primal_dual_nodes ORDER BY node_id")
         return {r[0]: PrimalDualNode.model_validate_json(r[1]) for r in rows}
@@ -42,6 +56,7 @@ class RunStore:
              cut.estimated_compression_ratio, cycle))
         self.db.put(f"cut:{cut.cut_id}", cut.model_dump(mode="json"))
 
+    @_readable
     def cuts(self) -> list[CrossTrackCut]:
         return [CrossTrackCut.model_validate(self.db.get(k)) for k in self.db.keys("cut:")]
 
@@ -53,6 +68,7 @@ class RunStore:
                                      (cell, rank, node_id, canonical_jcs(archive.centres[cell]),
                                       canonical_jcs(objectives)))
 
+    @_readable
     def archive_cells(self) -> dict[int, list]:
         cells: dict[int, list] = {}
         rows = self.db.conn.execute(
@@ -65,6 +81,7 @@ class RunStore:
     def save_certificate(self, cert: Certificate, cycle: int) -> None:
         self.db.put(f"cert:{cycle:04d}:{cert.cert_id}", {"kind": cert.cert_kind, "data": cert.model_dump(mode="json")})
 
+    @_readable
     def certificates(self) -> list[Certificate]:
         out = []
         for key in self.db.keys("cert:"):
@@ -85,6 +102,7 @@ class RunStore:
                              (receipt.cycle_index, canonical_jcs(receipt), canonical_jcs(meta),
                               canonical_jcs(diagnosis)))
 
+    @_readable
     def cycles(self) -> list[tuple[ProgressReceipt, MetaControllerState, MathDiagnosisPacket]]:
         rows = self.db.conn.execute("SELECT receipt_jcs, meta_state_jcs, diagnosis_packet_jcs FROM progress_ledger "
                                     "ORDER BY cycle_index")
@@ -96,6 +114,7 @@ class RunStore:
                              (epoch.epoch_digest_blake3, epoch.rollover_cycle, epoch.block_a_blake3,
                               epoch.block_b_rendered, epoch.rollover_reason))
 
+    @_readable
     def last_epoch(self) -> EpochSnapshot | None:
         row = self.db.conn.execute(
             "SELECT * FROM epoch_snapshots ORDER BY rollover_cycle DESC LIMIT 1").fetchone()

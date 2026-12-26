@@ -148,11 +148,14 @@
   }
   function renderDossier(d, running) {
     // while a run is going, the file on disk is the previous checkpoint: it is not shown as current
-    const show = d.present && !running;
+    const show = d.present && !running && !d.tampered;
+    $("dossier-empty").classList.toggle("tamper-wall", Boolean(d.tampered));
     $("dossier-empty").hidden = show;
     $("dossier-content").hidden = !show;
-    $("dossier-empty").textContent = running ? "Running. The dossier is sealed when this segment stops."
-      : "Select or start a project to see its sealed dossier.";
+    $("dossier-empty").textContent = d.tampered
+      ? "TAMPERED \u00B7 INTEGRITY HALT. Nothing from this workspace is shown."
+      : running ? "Running. The dossier is sealed when this segment stops."
+        : "Select or start a project to see its sealed dossier.";
     if (!show) return;
     const banner = $("seal-banner");
     banner.classList.toggle("bad", !d.seal_ok);

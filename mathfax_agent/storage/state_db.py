@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+from mathfax_agent.schemas.errors import IntegrityError
 from mathfax_agent.storage.hash_chain import GENESIS_HASH, HashChainEntry, chain_hash
 from mathfax_agent.storage.sealing import SealTag, canonical_jcs
 
@@ -114,6 +115,13 @@ def billing_columns(payload: dict[str, Any]) -> tuple[Any, ...]:
     )
 
 
+def _decode(text: str, what: str) -> Any:
+    try:
+        return json.loads(text)
+    except (ValueError, TypeError) as exc:
+        raise IntegrityError(f"state.db record {what} is corrupt") from exc
+
+
 class StateDB:
     """One connection per run. `read_only=True` never creates a database."""
 
@@ -132,9 +140,15 @@ class StateDB:
                 self.conn = sqlite3.connect(self.path, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
         if not read_only:
-            self.conn.execute("PRAGMA journal_mode=WAL")
-            self.conn.execute("PRAGMA synchronous=FULL")
-            self.conn.executescript(SCHEMA)
+            try:
+                self.conn.execute("PRAGMA journal_mode=WAL")
+                self.conn.execute("PRAGMA synchronous=FULL")
+                self.conn.executescript(SCHEMA)
+            except sqlite3.OperationalError:  # busy or unwritable: not evidence of an edit
+                raise
+            except sqlite3.DatabaseError as exc:
+                self.conn.close()
+                raise IntegrityError(f"{DB_NAME} is not a readable database") from exc
 
     def close(self) -> None:
         self.conn.close()
@@ -159,7 +173,7 @@ class StateDB:
 
     def get(self, key: str, default: Any = None) -> Any:
         row = self.conn.execute("SELECT value_json FROM kv_artifacts WHERE key = ?", (key,)).fetchone()
-        return json.loads(row[0]) if row else default
+        return _decode(row[0], key) if row else default
 
     def keys(self, prefix: str) -> list[str]:
         rows = self.conn.execute("SELECT key FROM kv_artifacts WHERE key >= ? AND key < ? ORDER BY key",
@@ -181,7 +195,7 @@ class StateDB:
 
     def billing_rows(self) -> list[dict[str, Any]]:
         rows = self.conn.execute("SELECT * FROM billing_hash_chain ORDER BY seq_id").fetchall()
-        return [{**dict(r), "payload": json.loads(r["payload_jcs"])} for r in rows]
+        return [{**dict(r), "payload": _decode(r["payload_jcs"], "billing_hash_chain")} for r in rows]
 
     def billing_entries(self) -> list[HashChainEntry]:
         return [HashChainEntry(r["seq_id"], r["prev_hash_blake3"], int(SealTag.BILLING_ENTRY), r["payload_jcs"],

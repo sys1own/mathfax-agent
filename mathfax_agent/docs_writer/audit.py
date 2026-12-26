@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from mathfax_agent.consistency.certificate_admitter import CertificateAdmitter
+from mathfax_agent.control.ledger_check import check_search_tables
 from mathfax_agent.control.run_store import RunStore
 from mathfax_agent.docs_writer import math_dossier
 from mathfax_agent.docs_writer.publish import certificate_files
@@ -20,7 +21,7 @@ from mathfax_agent.schemas.lean_spec import InitLock, LeanTargetSpec
 from mathfax_agent.schemas.mathir import MathProblemSpec
 from mathfax_agent.storage.frozen_lock import verify_lock
 from mathfax_agent.storage.hash_chain import verify_entries
-from mathfax_agent.storage.manifest import RunManifest
+from mathfax_agent.storage.manifest import RunManifest, budget_text, check_seals
 from mathfax_agent.storage.sealing import SealTag, file_blake3, seal_bytes, seal_jcs
 from mathfax_agent.storage.state_db import DB_NAME, StateDB, billing_columns
 
@@ -34,20 +35,60 @@ def _check(condition: bool, what: str) -> None:
 
 
 def audit(workspace: str | Path, replay_proofs: bool = True) -> list[str]:
-    """Return the list of checks that passed, or raise IntegrityError. A missing run is a plain error."""
+    """Return the list of checks that passed, or raise IntegrityError. A missing or unsealed run is a plain error."""
     workspace = Path(workspace)
     if not (workspace / DB_NAME).is_file():
         raise SpecError(f"no run in {workspace}")
+
+    def run(db: StateDB) -> list[str]:
+        if check_seals(workspace, db) is None:
+            raise SpecError("nothing has been sealed: the run stopped before publishing a verdict",
+                            reason_code="ERRORED_UNSEALED")
+        return _audit(workspace, db, replay_proofs)
+
+    return _reading(workspace, run)
+
+
+def verify_state(workspace: str | Path) -> str:
+    """The one integrity answer behind every read: VERIFIED or UNSEALED, else IntegrityError."""
+    workspace = Path(workspace)
+
+    def run(db: StateDB) -> str:
+        if check_seals(workspace, db) is not None:
+            _audit(workspace, db, replay_proofs=False)
+            return "VERIFIED"
+        check_search_tables(RunStore(db))
+        if db.get("init_lock") is not None:
+            _check_lock(db)
+        return "UNSEALED"
+
+    return _reading(workspace, run)
+
+
+def _reading(workspace: Path, work):
+    """Run `work` on a read-only ledger; a record that cannot even be read is an integrity failure."""
     try:
         db = StateDB(workspace, read_only=True)
         try:
-            return _audit(workspace, db, replay_proofs)
+            return work(db)
         finally:
             db.close()
     except MathfaxError:
         raise
-    except (sqlite3.DatabaseError, ValueError, KeyError, TypeError, OSError, UnicodeDecodeError) as exc:
+    except (sqlite3.DatabaseError, ValueError, KeyError, TypeError, AttributeError, OSError,
+            UnicodeDecodeError) as exc:
         raise IntegrityError(f"workspace records are corrupt: {type(exc).__name__}: {exc}") from exc
+
+
+def _check_lock(db: StateDB) -> tuple[InitLock, str]:
+    lock = InitLock.model_validate(db.get("init_lock"))
+    digest = seal_jcs(SealTag.INIT_LOCK, lock)
+    _check(digest == db.get("init_lock_seal"), "INIT_LOCK seal mismatch")
+    spec = MathProblemSpec.model_validate(db.get("spec"))
+    _check(seal_jcs(SealTag.MATH_PROBLEM_SPEC, spec) == lock.spec_seal, "specification differs from INIT_LOCK")
+    target = LeanTargetSpec.model_validate(db.get("target"))
+    _check(seal_jcs(SealTag.LEAN_TARGET_SPEC, target) == lock.lean_target_seal, "Lean target differs from INIT_LOCK")
+    return lock, digest
 
 
 def _audit(workspace: Path, db: StateDB, replay_proofs: bool) -> list[str]:
@@ -77,14 +118,13 @@ def _audit(workspace: Path, db: StateDB, replay_proofs: bool) -> list[str]:
     target = LeanTargetSpec.model_validate(db.get("target"))
     store = RunStore(db)
     certs = store.certificates()
-    lock_data = db.get("init_lock")
-    if lock_data:
-        lock = InitLock.model_validate(lock_data)
-        digest = seal_jcs(SealTag.INIT_LOCK, lock)
-        _check(digest == db.get("init_lock_seal") == manifest.init_lock_seal, "INIT_LOCK seal mismatch")
-        _check(seal_jcs(SealTag.MATH_PROBLEM_SPEC, spec) == lock.spec_seal, "specification differs from INIT_LOCK")
-        _check(seal_jcs(SealTag.LEAN_TARGET_SPEC, target) == lock.lean_target_seal,
-               "Lean target differs from INIT_LOCK")
+    _check(manifest.directive_text == spec.directive_text, "the sealed request differs from the specification")
+    _check(manifest.budget_cap_usd == budget_text(db), "budget cap differs from the manifest")
+    check_search_tables(store)
+    passed.append("lemmas, cuts, search nodes and budget cap match the sealed ledger")
+    if db.get("init_lock"):
+        lock, digest = _check_lock(db)
+        _check(digest == manifest.init_lock_seal, "INIT_LOCK seal mismatch")
         audit_record = db.get("audit")
         _check(seal_jcs(SealTag.AUTOFORMALIZATION_AUDIT, AutoformalizationAudit.model_validate(audit_record))
                == lock.audit_seal, "autoformalization audit differs from INIT_LOCK")

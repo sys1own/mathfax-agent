@@ -16,6 +16,7 @@ from mathfax_agent.control.live_pipeline import RunOptions, RunResult, resume_ru
 from mathfax_agent.control.run_store import RunStore
 from mathfax_agent.docs_writer import exploration_spec
 from mathfax_agent.docs_writer.audit import audit as audit_workspace
+from mathfax_agent.docs_writer.audit import verify_state
 from mathfax_agent.docs_writer.publish import publish
 from mathfax_agent.frozen_core.capabilities import CAPABILITIES
 from mathfax_agent.frozen_core.mathir_compiler import compile_problem
@@ -162,12 +163,15 @@ def _read(workspace: str) -> StateDB:
 @main.command()
 @click.option("--workspace", required=True, type=click.Path(file_okay=False))
 def status(workspace) -> None:
-    """Show verdict, progress and spend (read-only)."""
+    """Show verdict, progress and spend (read-only). A workspace that fails its integrity check exits 6."""
+    _read(workspace).close()
+    state = verify_state(workspace)
     db = _read(workspace)
     store = RunStore(db)
     verdict = db.get("verdict") or {"verdict": "RUNNING_OR_INTERRUPTED", "reason_code": "-"}
     cycles = store.cycles()
     click.echo(f"verdict={verdict['verdict']} reason={verdict['reason_code']}")
+    click.echo(f"integrity={state}" + ("" if state == "VERIFIED" else " (nothing here is sealed evidence)"))
     click.echo(f"cycles={cycles[-1][0].cycle_index if cycles else 0} spent_usd={db.billing_total_usd():.6f} "
                f"cap_usd={(db.get('config') or {}).get('budget_usd')}")
     for cert in store.certificates():
@@ -194,6 +198,8 @@ def probe(workspace, n, point) -> None:
 @click.option("--workspace", required=True, type=click.Path(file_okay=False))
 def spec(workspace) -> None:
     """Write or refresh the unsealed EXPLORATION_SPEC.md."""
+    _read(workspace).close()
+    verify_state(workspace)
     db = _read(workspace)
     if db.get("spec") is None:
         raise SpecError("the run has no formal specification yet")

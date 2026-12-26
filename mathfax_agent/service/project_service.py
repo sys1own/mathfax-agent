@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import sqlite3
 import threading
 import time
 import uuid
@@ -17,12 +18,17 @@ from typing import Any
 
 from mathfax_agent.control.live_pipeline import TERMINAL
 from mathfax_agent.control.run_store import RunStore
+from mathfax_agent.docs_writer.audit import verify_state
+from mathfax_agent.docs_writer.math_dossier import DOSSIER_NAME
 from mathfax_agent.governance.budget_governor import usage_totals
 from mathfax_agent.governance.primal_dual_engine import p_impossible
 from mathfax_agent.schemas.certificates import BaseModelWitnessCert
 from mathfax_agent.schemas.claims import claim_outcome, claim_statement
-from mathfax_agent.schemas.exit_codes import VERDICT_EXIT
+from mathfax_agent.schemas.errors import IntegrityError, MathfaxError
+from mathfax_agent.schemas.exit_codes import VERDICT_EXIT, MathfaxExitCode
 from mathfax_agent.service.errors import ServiceError, not_found
+from mathfax_agent.storage.manifest import MANIFEST_NAME, ledger_seals
+from mathfax_agent.storage.sealing import file_blake3
 from mathfax_agent.storage.state_db import DB_NAME, StateDB
 
 PROJECT_ID = re.compile(r"^p-[0-9a-f]{10}$")
@@ -57,6 +63,7 @@ def group_of(verdict: str, reason: str) -> str:
 
 class ProjectStore:
     def __init__(self, projects_dir: str | Path) -> None:
+        self._checked: dict[str, tuple[str, str, str]] = {}  # project id -> (content key, state, detail)
         self.root = Path(projects_dir).resolve()
         (self.root / TRASH).mkdir(parents=True, exist_ok=True)
         (self.root / SERVER_DIR).mkdir(exist_ok=True)
@@ -80,7 +87,7 @@ class ProjectStore:
 
     def read(self, project_id: str, *, trashed: bool = False) -> dict[str, Any]:
         with self._lock:
-            return json.loads((self.path(project_id, trashed=trashed) / META_NAME).read_text(encoding="utf-8"))
+            return _read_meta(self.path(project_id, trashed=trashed))
 
     def _write(self, folder: Path, meta: dict[str, Any]) -> None:
         partial = folder / f"{META_NAME}.partial"
@@ -95,7 +102,7 @@ class ProjectStore:
 
     def create(self, directive: str, fields: dict[str, Any], parent_id: str | None = None) -> dict[str, Any]:
         if parent_id is not None:
-            self.path(parent_id)
+            self.require_intact(parent_id)
         project_id = f"p-{uuid.uuid4().hex[:10]}"
         folder = self.root / project_id
         folder.mkdir(parents=True)
@@ -108,14 +115,54 @@ class ProjectStore:
         self._write(folder, meta)
         return meta
 
+    # ------------------------------------------------------------------ integrity
+    def content_key(self, project_id: str) -> str:
+        """A digest of everything a seal covers: never a timestamp."""
+        workspace = self.workspace(project_id)
+        db = StateDB(workspace, read_only=True)
+        try:
+            parts = [json.dumps(ledger_seals(db), sort_keys=True), db.billing_head()[1],
+                     json.dumps([list(r) for r in db.conn.execute("SELECT * FROM billing_hash_chain")])]
+        finally:
+            db.close()
+        files = [workspace / MANIFEST_NAME, workspace / DOSSIER_NAME, *sorted((workspace / "certificates").glob("*"))]
+        parts += [f"{f.name}:{file_blake3(f.read_bytes())}" for f in files if f.is_file()]
+        return file_blake3("\n".join(parts).encode("utf-8"))
+
+    def integrity(self, project_id: str) -> tuple[str, str]:
+        """RUNNING, UNSEALED, VERIFIED or TAMPERED (with the reason), recomputed whenever any content changes."""
+        if project_id in self.running:
+            return "RUNNING", ""
+        if not self.has_state(project_id):
+            return "UNSEALED", ""
+        try:
+            key = self.content_key(project_id)
+            known = self._checked.get(project_id)
+            if known and known[0] == key:
+                return known[1], known[2]
+            state, detail = verify_state(self.workspace(project_id)), ""
+        except IntegrityError as exc:
+            key, state, detail = "", "TAMPERED", str(exc)
+        except (MathfaxError, sqlite3.Error, ValueError, KeyError, TypeError, OSError) as exc:
+            key, state, detail = "", "TAMPERED", f"the workspace cannot be read: {type(exc).__name__}"
+        self._checked[project_id] = (key, state, detail)
+        return state, detail
+
+    def mark_tampered(self, project_id: str, detail: str) -> None:
+        """A proof replay can find what the seal check cannot; remember it for this exact content."""
+        self._checked[project_id] = (self.content_key(project_id), "TAMPERED", detail)
+
+    def require_intact(self, project_id: str) -> str:
+        state, detail = self.integrity(project_id)
+        if state == "TAMPERED":
+            detail = detail.replace(str(self.root), "<projects>")
+            raise ServiceError(409, "INTEGRITY_HALT", f"the project fails its integrity check: {detail}")
+        return state
+
     # ------------------------------------------------------------------ ledger views
     def ledger(self, project_id: str) -> dict[str, Any]:
         """Verdict, spend and progress, read from the ledger (read-only)."""
-        out: dict[str, Any] = {
-            "verdict": None, "reason_code": "", "message": "", "cycles": 0, "settled_usd": 0.0, "cap_usd": None,
-            "locked": False, "formalised": False, "problem_class": None, "task_mode": None, "certificates": [],
-            "telemetry": None, "claim": None, "claim_outcome": None,
-        }
+        out = _empty_ledger()
         if not self.has_state(project_id):
             return out
         db = StateDB(self.workspace(project_id), read_only=True)
@@ -136,6 +183,7 @@ class ProjectStore:
                     "witness": c.witness if isinstance(c, BaseModelWitnessCert) else None,
                 } for c in store.certificates()])
             if spec:
+                out["sealed_name"] = _title(spec.get("directive_text") or spec.get("spec_id", ""))
                 witness = next((c["witness"] for c in out["certificates"] if c["witness"]), None)
                 out["claim"] = claim_statement(spec)
                 if out["verdict"] not in (None, "PAUSED_AWAITING_SPEC_APPROVAL"):
@@ -152,28 +200,46 @@ class ProjectStore:
         return out
 
     def view(self, meta: dict[str, Any]) -> dict[str, Any]:
-        """Meta plus ledger plus the derived status, as the web layer sends it."""
+        """Meta plus ledger plus the derived status, as the web layer sends it.
+
+        Nothing is quoted from a ledger that fails its integrity check, and once a result is sealed the unsealed
+        project.json can neither rename it nor override its verdict.
+        """
         project_id = meta["project_id"]
-        ledger = self.ledger(project_id)
-        error = meta.get("error")
-        if project_id in self.running:
+        integrity, detail = self.integrity(project_id)
+        ledger = _empty_ledger() if integrity == "TAMPERED" else self.ledger(project_id)
+        error = None if integrity in ("VERIFIED", "TAMPERED") else meta.get("error")
+        name = meta["name"]
+        if integrity == "TAMPERED":
+            verdict, reason = "TAMPERED", "FATAL_INTEGRITY_HALT"
+            ledger["cycles"] = ledger["settled_usd"] = None
+        elif project_id in self.running:
             verdict, reason = "RUNNING", ""
         elif error:
-            verdict, reason = "FAILED", error["code"]
+            verdict, reason = "ERRORED_UNSEALED", error["code"]
         elif ledger["verdict"]:
             verdict, reason = ledger["verdict"], ledger["reason_code"]
         else:
             verdict, reason = ("INTERRUPTED" if ledger["locked"] else "DRAFT"), ""
-        resumable = (project_id not in self.running and ledger["locked"] and ledger["verdict"] not in TERMINAL
-                     and ledger["reason_code"] not in FINAL_REASONS)
+        if integrity == "VERIFIED" and ledger["sealed_name"]:
+            name = ledger["sealed_name"]
+        elif integrity == "UNSEALED":
+            ledger["certificates"], ledger["claim_outcome"] = [], None  # unsealed records are not evidence
+        resumable = (integrity != "TAMPERED" and project_id not in self.running and ledger["locked"]
+                     and ledger["verdict"] not in TERMINAL and ledger["reason_code"] not in FINAL_REASONS)
         exit_code = int(VERDICT_EXIT[verdict]) if verdict in VERDICT_EXIT else None
+        if integrity == "TAMPERED":
+            exit_code = int(MathfaxExitCode.FATAL_INTEGRITY_HALT)
+        note = detail.replace(str(self.root), "<projects>") if integrity == "TAMPERED" else (
+            error["detail"] if error else ledger["message"])
         return {
-            "project_id": project_id, "name": meta["name"], "created_at": meta["created_at"],
+            "project_id": project_id, "name": name, "created_at": meta["created_at"],
             "updated_at": meta["updated_at"], "parent_id": meta["parent_id"], "request": meta["request"],
             "run_id": meta["runs"][-1]["run_id"] if meta["runs"] else None, "runs": meta["runs"],
-            "status": verdict, "reason_code": reason, "group": group_of(verdict, reason), "exit_code": exit_code,
-            "note": error["detail"] if error else ledger["message"], "running": project_id in self.running,
-            "resumable": resumable, "plan_valid": bool(meta.get("plan") and meta["plan"]["valid"]),
+            "status": verdict, "reason_code": reason,
+            "group": "HALT" if integrity == "TAMPERED" else group_of(verdict, reason), "exit_code": exit_code,
+            "integrity": integrity, "note": note, "running": project_id in self.running, "resumable": resumable,
+            "plan_valid": bool(meta.get("plan") and meta["plan"]["valid"]) and integrity != "TAMPERED",
             **{k: ledger[k] for k in ("cycles", "settled_usd", "cap_usd", "locked", "formalised", "problem_class",
                                       "task_mode", "certificates", "telemetry", "claim", "claim_outcome")},
         }
@@ -184,7 +250,7 @@ class ProjectStore:
     def metas(self, *, trashed: bool = False) -> list[dict[str, Any]]:
         base = self.root / TRASH if trashed else self.root
         with self._lock:
-            found = [json.loads((folder / META_NAME).read_text(encoding="utf-8")) for folder in base.iterdir()
+            found = [_read_meta(folder) for folder in base.iterdir()
                      if PROJECT_ID.fullmatch(folder.name) and (folder / META_NAME).is_file()]
         return sorted(found, key=lambda m: m["created_at"], reverse=True)
 
@@ -209,11 +275,32 @@ class ProjectStore:
 
     def summary(self, project_id: str) -> dict[str, Any]:
         """The `Ask` link mode: a few lines from the ledger, with no model call."""
+        self.require_intact(project_id)
         view = self.get(project_id)
         lines = [view["name"], f"status {view['status']} ({view['reason_code'] or 'no reason code'})",
                  f"cycles {view['cycles']}, spent ${view['settled_usd']:.6f}"]
         lines += [f"{c['cert_id']}: {c['tier']}" for c in view["certificates"]] or ["no certificate"]
         return {"project_id": project_id, "tokens_used": 0, "lines": lines}
+
+
+def _empty_ledger() -> dict[str, Any]:
+    return {
+        "verdict": None, "reason_code": "", "message": "", "cycles": 0, "settled_usd": 0.0, "cap_usd": None,
+        "locked": False, "formalised": False, "problem_class": None, "task_mode": None, "certificates": [],
+        "telemetry": None, "claim": None, "claim_outcome": None, "sealed_name": None,
+    }
+
+
+def _read_meta(folder: Path) -> dict[str, Any]:
+    """project.json is unsealed convenience data; a damaged one must not take the server down."""
+    try:
+        meta = json.loads((folder / META_NAME).read_text(encoding="utf-8"))
+        if meta["project_id"] == folder.name and isinstance(meta["runs"], list):
+            return meta
+    except (ValueError, KeyError, TypeError, OSError):
+        pass
+    return {"project_id": folder.name, "name": "unreadable project.json", "created_at": 0, "updated_at": 0,
+            "parent_id": None, "request": {"directive": "", "fields": {}}, "plan": None, "runs": [], "error": None}
 
 
 def _title(directive: str) -> str:

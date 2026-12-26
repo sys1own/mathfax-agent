@@ -16,6 +16,7 @@
     STALLED: ["STALLED", "verdict-stall"],
     HALT: ["HALTED", "verdict-halt"],
     FAILED: ["FAILED", "verdict-stall"],
+    TAMPERED: ["TAMPERED", "verdict-halt"],
     RUNNING: ["RUNNING", "verdict-run"],
     DRAFT: ["DRAFT", ""],
   };
@@ -200,8 +201,8 @@
       const open = el("button", "project-open");
       open.type = "button";
       const meta = el("div", "project-meta");
-      meta.append(pill(p.group), el("span", "mono", `@project:${p.project_id}`),
-        el("span", "mono", `c${p.cycles} \u00B7 ${F.formatUsd(p.settled_usd)}`));
+      meta.append(pill(p.integrity === "TAMPERED" ? "TAMPERED" : p.group), el("span", "mono", `@project:${p.project_id}`),
+        el("span", "mono", `c${p.cycles ?? "\u2014"} \u00B7 ${F.formatUsd(p.settled_usd)}`));
       open.append(el("span", "project-name", p.name), meta);
       open.addEventListener("click", () => useProject(p.project_id));
       const trash = el("button", "project-trash", "\u00D7");
@@ -283,6 +284,12 @@
     const view = await api(projectUrl("", id));
     if (state.selected !== id) return;
     state.view = view;
+    if (view.integrity === "TAMPERED") {  // drop everything an earlier, intact reading put on screen
+      closeStream();
+      resetDeck();
+      clearEvidence();
+      showPlan(null);
+    }
     if (!options.keepComposer) {
       fillComposer(view.request);
       setParent(view.parent_id);
@@ -317,20 +324,24 @@
     $("hud-spend").textContent = view ? $("top-spend").textContent : "\u2014";
     $("pause-btn").disabled = $("stop-btn").disabled = !running;
     $("log-dot").classList.toggle("active", running);
+    const tampered = Boolean(view && view.integrity === "TAMPERED");
+    $("workspace").dataset.integrity = tampered ? "tampered" : "";
+    for (const card of document.querySelectorAll(".download-card")) card.disabled = tampered;
     const banner = $("verdict-banner");
     const quiet = !view || running || view.group === "DRAFT" || view.status === AWAITING;
     banner.hidden = quiet;
     if (!quiet) {
-      const tone = (GROUPS[view.group] || ["", ""])[1];
+      const tone = tampered ? "tamper-wall" : (GROUPS[view.group] || ["", ""])[1];
       banner.className = `verdict-banner ${tone}`;
-      $("verdict-title").textContent = view.status;
+      $("verdict-title").textContent = tampered ? "TAMPERED \u00B7 INTEGRITY HALT" : view.status;
       const exit = view.exit_code === null ? "" : `exit ${view.exit_code}`;
       $("verdict-exit").textContent = [view.reason_code === view.status ? "" : view.reason_code, exit]
         .filter(Boolean).join(" \u00B7 ");
       $("verdict-claim").hidden = !view.claim;
       $("verdict-claim").textContent = view.claim
         ? `${view.claim_outcome ? `${view.claim_outcome}. ` : ""}${view.claim}` : "";
-      $("verdict-note").textContent = view.note;
+      $("verdict-note").textContent = tampered
+        ? `Nothing from this workspace is shown as evidence. ${view.note}` : view.note;
       $("resume-btn").hidden = !view.resumable;
     }
     paintModes();
@@ -507,6 +518,11 @@
     if (replay) state.audited.set(id, report);
     UI.renderAudit(report);
     setAuditPill(report);
+    if (report.status === "TAMPERED" && state.view && state.view.integrity !== "TAMPERED") {
+      state.audited.delete(id);
+      await loadProjects();
+      await openProject(id, { keepComposer: true });
+    }
     return report;
   }
   async function refreshEvidence() {
@@ -603,7 +619,7 @@
     if (!state.selected) return output("Select a project first.");
     if (name === "status") {
       const v = await api(projectUrl());
-      return output(`${v.status}${v.reason_code ? ` (${v.reason_code})` : ""}\ncycle ${v.cycles} \u00B7 spent ${F.formatUsd(v.settled_usd)}`
+      return output(`${v.status}${v.reason_code ? ` (${v.reason_code})` : ""}\ncycle ${v.cycles ?? "\u2014"} \u00B7 spent ${F.formatUsd(v.settled_usd)}`
         + `\n${v.certificates.map((c) => `${c.cert_id} ${c.tier}`).join("\n") || "no certificate"}`);
     }
     if (name === "dossier" || name === "spec") {

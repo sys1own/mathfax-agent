@@ -269,8 +269,8 @@ def test_tampering_is_reported_and_blocks_probe_and_export(tmp_path) -> None:
     dossier.write_text(dossier.read_text().replace("Mathematical dossier", "Mathematical dossieR"))
     assert post(client, f"{base}/audit", {"replay": False})["status"] == "TAMPERED"
     assert client.get(f"{base}/dossier").json()["seal_ok"] is False
-    assert post(client, f"{base}/probe", {"point": {"x": 1, "y": 0}}, 422)["error"] == "AUDIT_FAILED"
-    assert client.get(f"{base}/export/bundle").status_code == 422
+    assert post(client, f"{base}/probe", {"point": {"x": 1, "y": 0}}, 409)["error"] == "AUDIT_FAILED"
+    assert client.get(f"{base}/export/bundle").status_code == 409
 
 
 def test_draft_projects_cannot_be_probed(tmp_path) -> None:

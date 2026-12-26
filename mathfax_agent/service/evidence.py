@@ -94,7 +94,11 @@ class EvidenceService:
     def dossier(self, project_id: str) -> dict[str, Any]:
         workspace = self.store.workspace(project_id)
         path = workspace / math_dossier.DOSSIER_NAME
-        if not path.is_file():
+        integrity, _detail = self.store.integrity(project_id)
+        if integrity == "TAMPERED":  # nothing is quoted from a workspace that fails its check
+            return {"present": True, "tampered": True, "seal_ok": False, "locked": False, "markdown": "", "seal": "",
+                    "certificates": [], "constraints": []}
+        if not path.is_file() or integrity != "VERIFIED":
             return {"present": False, "certificates": []}
         text = path.read_text(encoding="utf-8", errors="replace")
         split = math_dossier.split_seal(text)
@@ -122,12 +126,15 @@ class EvidenceService:
                 "seal_ok": seal_ok, "locked": locked, "certificates": certificates, "constraints": constraints}
 
     def spec(self, project_id: str) -> dict[str, Any]:
+        if self.store.integrity(project_id)[0] == "TAMPERED":
+            return {"present": False, "sealed": False, "tampered": True}
         path = self.store.workspace(project_id) / exploration_spec.SPEC_NAME
         if not path.is_file():
             return {"present": False, "sealed": False}
         return {"present": True, "sealed": False, "markdown": path.read_text(encoding="utf-8", errors="replace")}
 
     def make_spec(self, project_id: str, commentary: bool) -> dict[str, Any]:
+        self.store.require_intact(project_id)
         view = self.store.get(project_id)
         if view["running"] or not view["formalised"]:
             raise ServiceError(409, "SPEC_UNAVAILABLE", "the spec needs a formalised statement and an idle project")
@@ -170,6 +177,8 @@ class EvidenceService:
     def frontier(self, project_id: str) -> dict[str, Any]:
         empty = {"nodes": [], "cuts": [], "lemmas": [], "refuted": [], "cycles": [], "billing": [],
                  "progress_log": "", "ledger": None}
+        if self.store.integrity(project_id)[0] == "TAMPERED":
+            return {**empty, "tampered": True}
         db = self._db(project_id)
         if not db:
             return empty
@@ -214,12 +223,15 @@ class EvidenceService:
         """A report, not an error: tampering is an answer the page has to show."""
         view = self.store.get(project_id)
         workspace = self.store.workspace(project_id)
-        if view["running"] or not (workspace / MANIFEST).is_file():
+        if view["integrity"] == "TAMPERED":
+            return {"status": "TAMPERED", "checks": [], "detail": self.runs.scrub(view["note"]), "replayed": False}
+        if view["integrity"] != "VERIFIED":
             why = "the run is still going" if view["running"] else "no published run yet"
             return {"status": "NOT_SEALED", "checks": [], "detail": why, "replayed": False}
         try:
             checks = audit(workspace, replay_proofs=replay)
         except IntegrityError as exc:
+            self.store.mark_tampered(project_id, str(exc))
             return {"status": "TAMPERED", "checks": [], "detail": self.runs.scrub(str(exc)), "replayed": replay}
         except MathfaxError as exc:
             return {"status": "NOT_SEALED", "checks": [], "detail": self.runs.scrub(str(exc)), "replayed": False}
@@ -233,6 +245,7 @@ class EvidenceService:
         return self._record(project_id, "spec")
 
     def _record(self, project_id: str, key: str) -> Any:
+        self.store.require_intact(project_id)
         db = self._db(project_id)
         try:
             value = db.get(key) if db else None
@@ -245,6 +258,7 @@ class EvidenceService:
 
     def bundle(self, project_id: str) -> bytes:
         """A zip that `mathfax audit` accepts once extracted. Refused if it fails its audit or holds a secret."""
+        self.store.require_intact(project_id)
         report = self.audit(project_id, replay=False)
         if report["status"] != "SEALS_OK":
             raise ServiceError(422, "NOT_EXPORTABLE", f"the project cannot be exported: {report['status']}")
