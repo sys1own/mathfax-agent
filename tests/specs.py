@@ -226,3 +226,17 @@ UNGUARDED_SEMIGROUP = {
     "sanity_cases": [_case("one", True, table=[[0]]), _case("left", True, table=[[0, 0], [1, 1]]),
                      _case("zero", False, table=[[0, 0], [0, 0]])],
 }
+
+
+# A system with certified residue conditions whose solutions lie far outside the reconnaissance radius.
+FAR_WITNESS = {
+    "spec_id": "residues_far_witness", "problem_class": "INTEGER_SYSTEM",
+    "directive_text": "Find positive integers with x^2 + y^2 = 3 z and x - 1000 y = 3000000.",
+    "symbols": [{"name": n, "sort": "Int", "lower": "1"} for n in ("x", "y", "z")],
+    "constraints": [_c("squares", "x^2 + y^2 == 3*z"), _c("line", "x - 1000*y == 3000000")],
+    "sanity_cases": [_case("solution", True, x=3003000, y=3, z=3006003000003), _case("small", False, x=3, y=3, z=6),
+                     _case("off", False, x=1, y=1, z=1)],
+}
+
+SEMIGROUP_FAMILY = "op(x,y) = a*x + (1-a)*y mod (a^2 - a + 1) for a >= 3"
+FAR_SOLUTION = {"x": "3003000", "y": "3", "z": "3006003000003"}

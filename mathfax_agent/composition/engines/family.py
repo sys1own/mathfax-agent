@@ -113,6 +113,13 @@ def parse_family(text: str) -> tuple[list[list[Fraction]], list[int] | None, int
     x, y = m.group(1) or "x", m.group(2) or "y"
     body, modulus_text = m.group(3), (m.group(4) or m.group(5) or "").strip()
     tail = m.group(6) or ""
+    if modulus_text in ("p", "n", "m"):
+        # "mod p for p == <polynomial>" states the modulus; it must be checked, never silently replaced
+        stated = re.search(rf"\b{modulus_text}\s*==?\s*([^,]+?)(?=\s*(?:,|\band\b|\bfor\b|\bwith\b|$))", tail)
+        if stated:
+            modulus_text = stated.group(1).strip()
+        elif re.search(rf"\b{modulus_text}\s*(?:==?|≡)", tail):
+            raise Rejected(f"state the modulus as `{modulus_text} == <polynomial>`")
     node = parse(body)
     params = variables(node) - {x, y}
     mod_node = None

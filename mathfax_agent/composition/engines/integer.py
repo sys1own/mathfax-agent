@@ -332,7 +332,8 @@ def search_space(cp: CompiledProblem, facts: list[Fact], default_radius: int = 4
             touching = {m for m in poly if m[i]}
             unit = tuple(int(j == i) for j in range(len(names)))
             if (touching == {unit} and v not in taken and cp.bounds.get(v, (None, None))[1] is None
-                    and not any(m[names.index(s)] for s, _, _ in solved for m in poly)):
+                    and not any(m[names.index(s)] for s, _, _ in solved for m in poly)
+                    and not any(m[i] for _, rest, _ in solved for m in rest)):
                 solved.append((v, {m: c for m, c in poly.items() if m != unit}, int(poly[unit])))
                 taken.add(v)
                 break
