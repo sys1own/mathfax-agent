@@ -15,6 +15,8 @@ from mathfax_agent.composition.candidate import Candidate
 from mathfax_agent.composition.engines import coloring, finite_model, functional, ideal, integer, root, sos
 from mathfax_agent.consistency.autoformalization_gate import run_gate, seal_init_lock
 from mathfax_agent.consistency.certificate_admitter import commitment
+from mathfax_agent.frozen_core.lean_emitter import emit
+from mathfax_agent.frozen_core.mathir_compiler import compile_problem
 from mathfax_agent.sandbox import lean_worker, scip_worker
 from mathfax_agent.schemas.certificates import PartialObstructionLemma
 from mathfax_agent.schemas.errors import SpecError
@@ -223,3 +225,11 @@ def test_s8_no_gpl_dependencies() -> None:
         names = [n for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.Constant)
                  and isinstance(node.value, str) for n in [node.value.lower()]]
         assert not {"mace4", "singular", "macaulay2", "msolve"} & set(names), path
+
+
+def test_no_impossibility_goal_is_offered_where_core_lean_cannot_state_it() -> None:
+    """'No rational root' is not 'no real root', so REAL_ROOT has no refutation statement at all."""
+    target = emit(compile_problem(MathProblemSpec(**specs.CUBIC_ROOT)))
+    assert target.dual_goal == "" and "DualGoal" not in target.source
+    reals = emit(compile_problem(MathProblemSpec(**specs.QUARTIC)))
+    assert "∀ (R : Type) [CommRing R]" in reals.source

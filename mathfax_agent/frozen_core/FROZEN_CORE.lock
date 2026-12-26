@@ -8,11 +8,11 @@
     "frozen_core/expr_parser.py": "c11cc581d232a5edff9b5b6d0d2b6a285a6fb96d68443945eb670681295f63fd",
     "frozen_core/fragment_router.py": "1cb10dedee36e2901656d4686b880064e2075226f34d6868aba269d717a4f4f1",
     "frozen_core/lean/Lrat.lean": "f4d34e864161bb411c396b478af0c4e72770c2996e017024982c4bcac082be26",
-    "frozen_core/lean_emitter.py": "10e2c58cf719af49b688bcf8c2b6363aaf595d3e2f6320c15d0d4d239d00f5c2",
+    "frozen_core/lean_emitter.py": "2a509d153cca099efb96e78925bdf30a91d37703a0c677bb5bcd8f6e3d0bad92",
     "frozen_core/mathir_compiler.py": "8c6d80ed3538ee8b1fcce70657c1e8441d386b70ed193498626454eaebe1d798",
     "frozen_core/total_fsm.py": "901b0f47e2c74458d032e9e9996a3c590ffc9989f6af9484f94f2e309d78a9a5"
   },
-  "merkle_blake3": "a9fbcd49b4c6d014de50b9b54b50db50d38f8501c2aca39d1dc0d7d4f5d205a5",
+  "merkle_blake3": "9c27145ff6b5902356e2f31ce60e707eb225bf4d7013b6a0bed46916b294164c",
   "runtime_sources": {
     "crates/mathfax_core_runtime/Cargo.toml": "b24ac67ee07787ad2a2d5878a29f991f1922621beff2805f19e6334cac7059b5",
     "crates/mathfax_core_runtime/src/bin/mathfax_core_cli.rs": "9e7de28753bd34f4c3ad918690233bb0220ef2daa942fbd7f328f9a2c39acbf5",

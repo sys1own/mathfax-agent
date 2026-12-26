@@ -162,8 +162,7 @@ def _real_root(cp: CompiledProblem) -> str:
     return _wrap(
         f"def P ({name} : Rat) : Rat := {body} - {rhs}\n"
         f"def PrimalGoal : Prop := (P {a} < 0 ∧ 0 < P {b}) ∨ (0 < P {a} ∧ P {b} < 0)\n"
-        f"def DualGoal : Prop := ∀ {name} : Rat, P {name} ≠ 0\n"
-    )
+    )  # no impossibility goal: core Lean has no reals, and "no rational root" would not mean "no real root"
 
 
 def _functional(cp: CompiledProblem) -> str:
@@ -204,6 +203,7 @@ def emit(cp: CompiledProblem) -> LeanTargetSpec:
     else:
         source = _functional(cp)
     return LeanTargetSpec(
-        namespace="Spec", source=source, primal_goal="Spec.PrimalGoal", dual_goal="Spec.DualGoal",
+        namespace="Spec", source=source, primal_goal="Spec.PrimalGoal",
+        dual_goal="" if cls is ProblemClass.REAL_ROOT else "Spec.DualGoal",
         parametric_goal="Spec.ParametricGoal" if cls is ProblemClass.FINITE_ALGEBRA else None,
     )

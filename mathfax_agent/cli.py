@@ -32,11 +32,24 @@ def _fail(exc: MathfaxError) -> None:
 
 
 class _Group(click.Group):
-    """Map every failure onto the unified exit codes."""
+    """Map every failure onto the unified exit codes.
+
+    Click exits 2 on a usage error, which here means "infeasibility certified", so usage errors are made exit 1.
+    """
+
+    def make_context(self, *args, **kwargs) -> click.Context:
+        try:
+            return super().make_context(*args, **kwargs)
+        except click.UsageError as exc:
+            exc.exit_code = 1
+            raise
 
     def invoke(self, ctx: click.Context):
         try:
             return super().invoke(ctx)
+        except click.UsageError as exc:
+            exc.exit_code = 1
+            raise
         except MathfaxError as exc:
             _fail(exc)
         except (click.ClickException, click.exceptions.Exit, SystemExit, KeyboardInterrupt):
@@ -79,7 +92,8 @@ def _finish(workspace: str, result: RunResult) -> None:
         publish(workspace, result)
     if pending:
         click.echo("\nFormal statement to approve:\n" + pending["source"])
-        click.echo(f"existence:     {pending.get('primal_goal')}\nimpossibility: {pending.get('dual_goal')}")
+        click.echo(f"existence:     {pending.get('primal_goal')}\n"
+                   f"impossibility: {pending.get('dual_goal') or 'not expressible for this problem class'}")
     click.echo(f"verdict={result.verdict} reason={result.reason_code} exit={result.exit_code} "
                f"cycles={result.cycles} certificates={len(result.certificates)} spent_usd={result.settled_usd:.6f}")
     if result.message not in ("certified", ""):
@@ -189,6 +203,8 @@ def capabilities(as_json) -> None:
             found = importlib.import_module(name)
         except ImportError:
             return "not installed"
+        if name == "z3":
+            return str(found.get_version_string())
         return str(getattr(found, "__version__", "installed"))
 
     lean = attempt(lambda: lean_worker.find_lean()[1])

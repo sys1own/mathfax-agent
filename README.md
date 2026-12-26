@@ -1,0 +1,234 @@
+# Mathfax-Agent
+
+Mathfax-Agent is a local command-line workspace for deciding precisely stated mathematical questions: it looks for an object that satisfies them and, at the same time, for a proof that none exists. A language model may propose moves. It never decides whether something is true: that is done by the Lean 4 kernel, independent proof checkers and exact rational arithmetic.
+
+---
+
+## 1. What it is, in plain English
+
+A request such as "find a non-commutative operation with x*x = x and (x*y)*x = y, in infinitely many sizes" or "show that x<sup>4</sup> + y<sup>4</sup> = 1 and x<sup>2</sup>y<sup>2</sup> ≥ 3/4 have no common real point" is turned into a formal specification and a Lean statement. You approve that statement. The search then works from two sides.
+
+- **Both directions at once.** One track builds witnesses (finite models, integer points, parametric families). The other builds obstructions (checked UNSAT proofs, modular lemmas, sum-of-squares identities). A certified obstruction prunes the witness search, and a certified countermodel retracts a false conjecture.
+- **Free work first.** Cycle 0 runs solvers only. Some problems are settled there with no model call at all.
+- **Hard spending limit.** Every model call reserves its worst-case cost against the cap you set before it is sent.
+- **Crash-resumable.** Progress is kept in a local SQLite database. Completed calls are not bought again.
+- **Tamper-evident result.** The dossier is sealed with BLAKE3, and `mathfax audit` re-checks the whole workspace offline, replaying every proof.
+
+---
+
+## 2. Verdicts and what a certificate means
+
+Mathfax reports one of three epistemic outcomes and does not blur them.
+
+| Outcome | Meaning |
+|---|---|
+| `CERTIFIED_MODEL_FOUND` | A witness or parametric family was verified against every locked constraint. |
+| `DEFINITIVE_INFEASIBILITY_CERTIFIED` | A checked proof covers the whole locked problem and shows that no object exists. |
+| `INCONCLUSIVE_OPEN_BOUNDARY` | Neither was established. Excluding some sizes or a bounded box is not a refutation. |
+
+### Trust tiers
+
+| Tier | What earns it |
+|---|---|
+| `TIER_1_LEAN_KERNEL` | A cold Lean 4.36.0 process accepts the proof, `#print axioms` shows only `propext`, `Classical.choice` and `Quot.sound`, and the source contains no `sorry`, `native_decide`, `unsafe`, `partial` or kernel bypass. |
+| `TIER_2_INDEPENDENT_PROOF_CHECKER` | Checked by something other than the Lean kernel: the built-in RUP/LRAT checker, exact rational identity checks, interval or Arb ball enclosures. |
+| `TIER_3_UNVERIFIED_HEURISTIC` | Solver answers without a checked proof, floating-point output and model prose. Never certifies anything and never enters the dossier. |
+
+Each Lean certificate records which kernels actually checked it. In this release that is the official C++ kernel only. `SafeVerify`, `Comparator`, `nanoda` and `lean4export` are detected and listed by `mathfax capabilities`, but are not yet invoked.
+
+### Limits
+
+- A certificate is about the locked formal statement. The five-stage gate catches common formalization mistakes (truncated natural-number subtraction, unguarded division, vacuous hypotheses, sanity cases that disagree), but it cannot prove that the statement is what you meant. Read it before approving.
+- Lean proofs use the core library only. There is no Mathlib.
+- No superposition prover is bundled, so the equational engine is not implemented. SMT `unsat` answers are not replayed as proofs. There is no ODE engine.
+- Sum-of-squares search is bounded in degree; integer and finite-model search are bounded in size. A problem outside those bounds ends as open.
+- The seals detect modification of a workspace. They are not signatures and do not identify who produced it.
+
+---
+
+## 3. How it works
+
+### Before anything is locked
+
+A deterministic preflight refuses empty, control-character and non-mathematical requests before a workspace exists. A plain-language request is formalized by the model; a MathIR JSON specification is used as given. Both then pass the autoformalization gate. Without `--approve-spec` the run pauses and prints the Lean statement for approval.
+
+### Engines
+
+| Engine | What certifies |
+|---|---|
+| Finite models and colouring (CaDiCaL) | Witness tables checked in Lean; UNSAT with an LRAT proof |
+| Integer systems | Residue lemmas, bounded enumeration witnesses, `omega` refutations |
+| Sum of squares (Clarabel) | Exact rational LDL<sup>T</sup> rounding, then a Lean identity. A floating-point solution alone is rejected |
+| Polynomial ideals | Exact Nullstellensatz certificates |
+| Linear and integer programs | Exact Farkas certificates; SCIP conflict sets as hints |
+| Real roots | Krawczyk and Arb enclosures (Tier 2) |
+| Parametric families and functional equations | A general Lean theorem for every parameter value from a stated start |
+
+### Search
+
+Strategies on both tracks compete under discounted Thompson sampling, a bounded log-odds estimate of impossibility and an information-gain bonus. Progress counts only certified facts that were not already implied by earlier ones. A stall detector pivots to another paradigm and, when every strategy is spent, ends the run as open.
+
+Each probe is two model calls: a reasoning model writes an analysis and a fast model turns it into one constrained JSON proposal. Proposals that are already refuted are rejected without running a solver. The prompt is built from three blocks whose prefix stays byte-identical for up to five cycles, so provider prompt caching can apply.
+
+### Documents in a workspace
+
+| File | Sealed | Contents |
+|---|---|---|
+| `MATH_DOSSIER.md` | Yes (0x16) | Locked problem, gate findings, verified certificates with their tier, cost ledger. Rebuilt from the database during audit. |
+| `EXPLORATION_SPEC.md` | No | Open boundaries, refuted conjectures, informal next steps. Not evidence. |
+| `PROGRESS_LOG.md` | No | Append-only line per cycle. |
+| `run_manifest.json` | Yes | Verdict, exit code and reason code, artifact hashes, ledger head. |
+| `certificates/` | Hashed | One JSON record per certificate and its Lean source. |
+| `state.db` | Ledger hash-chained | Search state and spend. |
+
+---
+
+## 4. Install
+
+Requirements, on Linux (tested) or macOS (not tested):
+
+- Python 3.11 or newer
+- Rust and Cargo
+- Lean 4.36.0 through `elan` (`leanprover/lean4:v4.36.0`)
+- CaDiCaL on the `PATH`
+- On Linux, system BLAS and LAPACK static libraries and the Fortran runtime (for Clarabel's semidefinite cone)
+
+Optional: `pyscipopt` (SCIP) and `python-flint` (Arb), through the `solvers` extra.
+
+From a source checkout:
+
+```bash
+cargo build --release --manifest-path crates/mathfax_core_runtime/Cargo.toml
+```
+
+```bash
+pip install -e ".[solvers,dev]"
+```
+
+A non-editable `pip install .` builds the Rust binary and ships it inside the wheel.
+
+The live provider reads `DEEPSEEK_API_KEY`. Prices are in `mathfax_agent/pricing.json` (worst-case rates); override with `--pricing`.
+
+---
+
+## 5. Command line
+
+```bash
+mathfax capabilities
+```
+
+```bash
+mathfax run --spec problem.json --workspace runs/demo --budget-usd 0.60
+```
+
+```bash
+mathfax resume --workspace runs/demo --approve-spec
+```
+
+```bash
+mathfax status --workspace runs/demo
+```
+
+```bash
+mathfax audit --workspace runs/demo
+```
+
+```bash
+mathfax probe --workspace runs/demo --point '{"x": "3", "y": "27", "z": "7", "w": "14", "u": "35"}'
+```
+
+```bash
+mathfax spec --workspace runs/demo
+```
+
+`--spec` accepts a file, inline JSON or plain text. `--provider scripted` runs offline with a fixed stand-in proposer, which is useful for tests and for problems that solvers settle alone. `probe` is a zero-cost check of a point or a small order after a clean audit; it is not a certificate. `status`, `audit` and `probe` never create a workspace.
+
+A small specification:
+
+```json
+{
+  "spec_id": "quartic_circle",
+  "problem_class": "REAL_SEMIALGEBRAIC",
+  "symbols": [{"name": "x", "sort": "Real"}, {"name": "y", "sort": "Real"}],
+  "constraints": [
+    {"axiom_id": "curve", "expr": "x^4 + y^4 - 1 == 0"},
+    {"axiom_id": "product", "expr": "x^2*y^2 - 3/4 >= 0"}
+  ],
+  "sanity_cases": [
+    {"case_id": "p0", "expected_satisfies": false, "assignment": {"x": 1, "y": 0}},
+    {"case_id": "p1", "expected_satisfies": false, "assignment": {"x": 1, "y": 1}},
+    {"case_id": "p2", "expected_satisfies": false, "assignment": {"x": 0, "y": 0}}
+  ]
+}
+```
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Certified model found (also a clean `audit` and other successful commands) |
+| 1 | Runtime or usage error |
+| 2 | Definitive infeasibility certified |
+| 3 | Budget exhausted, checkpointed |
+| 4 | Circuit breaker: the model repeatedly returned unusable proposals |
+| 5 | Open boundary, preflight refusal or pause for approval; see `reason_code` |
+| 6 | Integrity failure |
+| 7 | Toolchain failure |
+
+---
+
+## 6. Repository layout
+
+Imports only point downwards through these layers, which a test enforces.
+
+```text
+mathfax_agent/
+  schemas/        frozen data contracts, exit codes                      (layer 0)
+  storage/        canonical JSON, BLAKE3 seals, SQLite, manifest         (layer 0)
+  sandbox/        isolated Lean, SAT, SMT, SCIP, Arb and Rust workers    (layer 1)
+  frozen_core/    parser, compiler, Lean emitter, axiom audit, gates     (layer 2, sealed)
+  composition/    candidate builders, one module per engine family       (layer 2)
+  sim/            exact rational evaluation and parity                   (layer 2)
+  consistency/    autoformalization gate, certificate admission          (layer 2)
+  governance/     budget, search engine, progress, feedback              (layer 3)
+  control/        preflight, prompts, provider, run loop                 (layer 4)
+  docs_writer/    dossier, notes, publication, audit                     (layer 5)
+  cli.py
+crates/mathfax_core_runtime/   exact Farkas, rational SOS, Krawczyk, Clarabel, sealing
+docs/                          specifications, blueprints, verification report
+tests/
+```
+
+`mathfax_agent/frozen_core/FROZEN_CORE.lock` pins the hashes of the verification core and the Rust sources. A run records the Merkle root and refuses to audit under a different one. `scripts/seal_frozen_core.py` reseals after a deliberate change.
+
+---
+
+## 7. Tests
+
+```bash
+cargo test --release --manifest-path crates/mathfax_core_runtime/Cargo.toml
+```
+
+```bash
+pytest -m "not live"
+```
+
+```bash
+ruff check mathfax_agent tests
+```
+
+The offline suite includes twelve core verification cases, ten search controller cases, tamper and wheel-install tests, and a 100-seed ablation of the search controller. The ablation uses a simulated proposer, so it measures the controller's mechanics and says nothing about how good a particular model is.
+
+The live tests call the DeepSeek API and spend money, each run under its own cap:
+
+```bash
+pytest -m live tests/test_live_mathfax_deepseek.py
+```
+
+Observed results are in [docs/audit/LIVE_BASE_VERIFICATION_REPORT.md](docs/audit/LIVE_BASE_VERIFICATION_REPORT.md).
+
+A web workspace is not part of this release.
+
+## License
+
+MIT. The exact-arithmetic crate is MIT or Apache-2.0. `python-flint` (LGPL) is optional and loaded dynamically. No GPL component is bundled.

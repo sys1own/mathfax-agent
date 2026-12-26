@@ -182,8 +182,13 @@ def test_budget_checkpoint_resumes_without_rebuying(tmp_path) -> None:
 
 @pytest.mark.parametrize("value", ["nan", "inf", "-1"])
 def test_budget_must_be_finite(tmp_path, value) -> None:
-    run_spec(specs.QUARTIC, tmp_path / "ws", code=2, budget=value)
+    run_spec(specs.QUARTIC, tmp_path / "ws", code=1, budget=value)
     assert not (tmp_path / "ws").exists()
+
+
+@pytest.mark.parametrize("args", [[], ["--nope"], ["nope"], ["run"], ["audit"], ["probe", "--workspace", "x"]])
+def test_usage_errors_never_look_like_a_verdict(args) -> None:
+    cli(*args, code=1)
 
 
 def test_capabilities_reports_this_host() -> None:

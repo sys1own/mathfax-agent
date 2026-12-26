@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import json
+from typing import get_args
 
 import httpx
 import pytest
 
 from mathfax_agent.control.deepseek_provider import DeepSeekProvider, load_pricing
+from mathfax_agent.control.live_pipeline import AUTOFORMALIZE_SYSTEM
 from mathfax_agent.control.llm_two_stage import ProbeRequest
 from mathfax_agent.governance.budget_governor import BudgetGovernor, usage_totals
 from mathfax_agent.schemas.errors import BudgetExhausted, ConfigError, ProviderError
+from mathfax_agent.schemas.mathir import Role, TaskMode
 from mathfax_agent.storage.hash_chain import verify_entries
 from mathfax_agent.storage.state_db import StateDB
 
@@ -85,3 +88,9 @@ def test_missing_key_is_a_configuration_error(monkeypatch, tmp_path) -> None:
     monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
     with pytest.raises(ConfigError):
         DeepSeekProvider(BudgetGovernor(StateDB(tmp_path), 1.0))
+
+
+def test_autoformalization_prompt_offers_only_values_the_schema_accepts() -> None:
+    for literal in (TaskMode, Role):
+        assert " | ".join(get_args(literal)) in AUTOFORMALIZE_SYSTEM
+    assert "REQUIREMENT" not in AUTOFORMALIZE_SYSTEM and "EXISTENCE |" not in AUTOFORMALIZE_SYSTEM

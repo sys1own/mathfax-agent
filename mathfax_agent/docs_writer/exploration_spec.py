@@ -40,7 +40,9 @@ def render(db: StateDB) -> str:
     parts += ["", "## Moves that did not certify anything", ""]
     parts += [fenced("\n".join(m["text"] for m in moves[-15:]))] if moves else ["- none"]
     parts += ["", "## Informal next steps", ""]
-    if last:
+    if verdict["verdict"] in ("CERTIFIED_MODEL_FOUND", "DEFINITIVE_INFEASIBILITY_CERTIFIED"):
+        parts.append("- The locked question is decided; see the dossier.")
+    elif last:
         parts += [f"- Last diagnosis scope: {last.causal_scope}",
                   f"- Suggested moves: {', '.join(last.recommended_next_actions) or 'none'}"]
     else:

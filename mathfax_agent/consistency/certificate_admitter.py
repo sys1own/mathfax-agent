@@ -242,4 +242,4 @@ class CertificateAdmitter:
             built = (f"∀ {' '.join(f'({v} : Int)' for v in names)}, Spec.Sat {' '.join(names)} → "
                      f"{pred['var']} % {int(pred['p'])} {relation} 0")
             return built if built == statement else None
-        return self.target.dual_goal
+        return self.target.dual_goal or None

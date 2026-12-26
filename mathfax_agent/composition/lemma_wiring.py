@@ -15,7 +15,7 @@ _LRAT = Path(__file__).resolve().parents[1] / "frozen_core" / "lean" / "Lrat.lea
 def goal_statement(target: LeanTargetSpec, candidate: Candidate) -> str:
     if candidate.goal == "primal":
         return target.primal_goal
-    if candidate.goal == "dual":
+    if candidate.goal == "dual" and target.dual_goal:
         return target.dual_goal
     if candidate.goal == "parametric" and target.parametric_goal:
         return target.parametric_goal
