@@ -135,3 +135,23 @@ def test_word_problems_pass_preflight(text) -> None:
 def test_other_text_is_still_refused(text) -> None:
     with pytest.raises(PreflightRefused):
         preflight(text, False)
+
+
+def test_a_quantifier_written_inside_an_expression_gets_targeted_repair() -> None:
+    """A recorded plain-English quasigroup draft: "exists" in the expression, then as a key beside it."""
+    laws = [{"axiom_id": "idem", "expr": "op(x, x) == x", "forall": ["x"]},
+            {"axiom_id": "left", "expr": "op(x, y) == op(x, z) -> y == z", "forall": ["x", "y", "z"]}]
+    base = {"spec_id": "quasigroup", "problem_class": "FINITE_ALGEBRA", "claim_shape": "EXISTS",
+            "symbols": [{"name": "op", "kind": "OPERATION", "sort": "Carrier", "arity": 2}],
+            "sanity_cases": [{"case_id": f"c{i}", "expected_satisfies": False,
+                              "assignment": {"table": table}}
+                             for i, table in enumerate(([[0]], [[0, 1], [1, 0]], [[1, 1], [1, 1]]))]}
+    wrong = {**base, "constraints": [*laws, {"axiom_id": "nc", "expr": "exists x, y: op(x, y) != op(y, x)"}]}
+    right = {**base, "constraints": [*laws, {"axiom_id": "nc", "expr": "op(x, y) != op(y, x)", "exists": ["x", "y"]}]}
+    wrong["sanity_cases"][0] = right["sanity_cases"][0] = {
+        "case_id": "c0", "expected_satisfies": False, "assignment": {"table": [[0]]}}
+    model = Drafts(wrong, right)
+    result = formalise(model, "Construct an idempotent, non-commutative quasigroup.")
+    assert result.report.passed, result.report.rejections
+    assert 'Quantifiers never go inside "expr"' not in model.asked[0]
+    assert 'Quantifiers never go inside "expr"' in model.asked[1]

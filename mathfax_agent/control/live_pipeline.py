@@ -54,7 +54,7 @@ from mathfax_agent.schemas.control_contracts import (
     MetaControllerState,
     ProgressReceipt,
 )
-from mathfax_agent.schemas.errors import BudgetExhausted, IntegrityError, ProviderError, SpecError
+from mathfax_agent.schemas.errors import BudgetExhausted, IntegrityError, MathfaxError, ProviderError, SpecError
 from mathfax_agent.schemas.exit_codes import VERDICT_EXIT
 from mathfax_agent.schemas.lean_spec import InitLock, LeanTargetSpec
 from mathfax_agent.schemas.mathir import MathProblemSpec
@@ -266,6 +266,8 @@ class Pipeline:
 
         if cycle == 0:
             self.emit({"type": "cycle_started", "cycle": cycle, "mode": mode, "node": "recon"})
+            self.emit(_phase("RECON", "RECON", "Running Cycle-0 deterministic reconnaissance "
+                             "(SAT / SMT / SOS / modular)"))
             execution = probe_executor.recon(self.cp, known, self.options.recon_max_n)
         else:
             recommended = diagnosis.recommended_next_actions if diagnosis else ()
@@ -295,6 +297,8 @@ class Pipeline:
                 role=ROLE_CERTIFY if self.closing else ROLE_SEARCH)
             store.put(f"prefix:{cycle:04d}", cc.prefix_lock(a, epoch.block_b_rendered).model_dump())
             self.emit({"type": "cycle_started", "cycle": cycle, "mode": mode, "node": strategy.node_id})
+            self.emit(_phase("PROPOSE", "PROPOSING",
+                             f"Cycle {cycle} · asking for a {strategy.track.lower()} proposal ({strategy.node_id})"))
             proposal, error, repairs = self._ask(request)
             if proposal is None:
                 unusable = True
@@ -309,6 +313,7 @@ class Pipeline:
                         "REJECTED", strategy.engine, detail=f"rung-0 pre-filter: {reason}"),))
                 else:
                     key = move_key(proposal)
+                    self.emit(_phase("SOLVE", "SOLVING", f"Cycle {cycle} · running exact engines on the proposal"))
                     execution = probe_executor.execute(self.cp, proposal, known)
         return self._absorb(cycle, meta, strategy, proposal, execution, certs, known, nodes, archive, predicates,
                             tried + ([key] if key else []), refuted, meps, repairs, rung_hit, unusable)
@@ -327,6 +332,10 @@ class Pipeline:
                 refuted, meps, repairs, rung_hit, unusable) -> tuple[str, str] | None:
         """Admit candidates, update cuts, beliefs, progress and nodes, commit, and test for termination."""
         store = self.store
+        candidates = sum(len(o.candidates) for o in execution.outcomes)
+        if candidates:
+            self.emit(_phase("VERIFY", "LEAN VERIFICATION",
+                             f"Cycle {cycle} · checking {candidates} candidate(s) with the exact checkers and Lean"))
         seen_keys: list[str] = store.get("cert_keys", [])
         seen_hashes = frozenset(c.canonical_isomorphism_hash for c in certs if isinstance(c, BaseModelWitnessCert))
         admissions: list[AdmissionSummary] = []
@@ -542,6 +551,11 @@ class Pipeline:
 
 
 # ------------------------------------------------------------------------------------------------------ entrypoints
+def _phase(stage: str, label: str, text: str) -> dict[str, str]:
+    """An announcement, made before a step that can take long. It reports; it decides nothing."""
+    return {"type": "phase", "stage": stage, "phase": label, "text": text}
+
+
 def _witness_kind(cert: BaseModelWitnessCert) -> str:
     """What the certified object is, so that no surface has to guess it from a missing order."""
     if cert.cert_kind == "ExactAlgebraicWitnessCert":
@@ -575,11 +589,13 @@ def start_run(source: str, workspace: str | Path, options: RunOptions, approve: 
         store = RunStore(db)
         if again:
             unseal(workspace, db)
+            db.put("start_error", None)
         db.put("config", asdict(options))
         revised = False
         if pre.spec is None:
             budget = BudgetGovernor(db, options.budget_usd)
             try:
+                emit(_phase("PLANNER", "PLANNING WITH FLASH", "Formalising the request"))
                 draft = formalise(provider_factory(budget, options, emit), pre.directive, options.carrier_hint,
                                   options.task_mode)
             except BudgetExhausted as exc:
@@ -591,6 +607,8 @@ def start_run(source: str, workspace: str | Path, options: RunOptions, approve: 
             spec = pre.spec
             if options.task_mode:
                 spec = MathProblemSpec.model_validate({**spec.model_dump(mode="json"), "task_mode": options.task_mode})
+            emit(_phase("AUDIT", "AUTOFORMALIZATION AUDIT", "Auditing the formal statement (Lean elaboration "
+                        "and probes)"))
             report = run_gate(spec)
         store.put("spec", report.spec.model_dump(mode="json"))
         store.put("target", report.target.model_dump(mode="json"))
@@ -605,6 +623,10 @@ def start_run(source: str, workspace: str | Path, options: RunOptions, approve: 
                            ("the first draft failed the gate and the model rewrote it; " if revised else "")
                            + "review the formal specification, then run `mathfax resume --approve-spec`")
         return _locked_run(db, workspace, options, emit, provider_factory, approve, control)
+    except MathfaxError as exc:
+        if db.get("init_lock") is None:  # it failed before anything was locked: say so, not "still running"
+            db.put("start_error", {"code": exc.reason_code, "message": str(exc)[:900]})
+        raise
     finally:
         db.close()
 

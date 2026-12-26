@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import math
 from fractions import Fraction
 from typing import Any
 
@@ -19,29 +18,11 @@ from mathfax_agent.sim.oracle_exact_q import evaluate
 from mathfax_agent.storage.state_db import StateDB
 
 MAX_ORDER = 100_000
-MAX_DIGITS = 200
 _COMPARISONS = ("==", "!=", "<=", ">=", "<", ">")
 
 
 def _bad(detail: str) -> ServiceError:
     return ServiceError(400, "BAD_PROBE", detail)
-
-
-def _check_values(value: Any, depth: int = 0) -> None:
-    """Only finite numbers, short strings and shallow containers may reach the exact evaluator."""
-    if depth > 3:
-        raise _bad("the point is nested too deeply")
-    if isinstance(value, float) and not math.isfinite(value):
-        raise _bad("the point contains a non-finite number")
-    if isinstance(value, str) and (len(value) > MAX_DIGITS or "e" in value.lower()):
-        raise _bad("write values as integers, fractions such as 3/4, or plain decimals")
-    if isinstance(value, int) and not isinstance(value, bool) and abs(value) >= 10**MAX_DIGITS:
-        raise _bad("a value is too large")
-    if isinstance(value, dict | list):
-        if len(value) > 500:
-            raise _bad("the point has too many entries")
-        for item in value.values() if isinstance(value, dict) else value:
-            _check_values(item, depth + 1)
 
 
 def _residuals(cp: CompiledProblem, point: dict[str, Any]) -> list[dict[str, Any]]:
@@ -74,7 +55,10 @@ class ProbeService:
         if point is not None:
             if not isinstance(point, dict) or not point:
                 raise _bad("point must be a non-empty JSON object")
-            _check_values(point)
+            try:
+                probes.check_values(point)
+            except SpecError as exc:
+                raise _bad(str(exc)) from exc
         if self.store.integrity(project_id)[0] == "TAMPERED":
             raise ServiceError(409, "AUDIT_FAILED", "the project does not pass `mathfax audit`")
         view = self.store.get(project_id)

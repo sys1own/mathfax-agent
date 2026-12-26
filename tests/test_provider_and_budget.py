@@ -61,8 +61,9 @@ def test_two_stage_call_settles_cached_tokens_and_is_never_bought_twice(tmp_path
 def test_truncated_output_is_billed_then_discarded(tmp_path) -> None:
     db = StateDB(tmp_path)
     client = provider(db, [("partial", "length"), ("partial again", "length")])
-    with pytest.raises(ProviderError, match="PROVIDER_TRUNCATED"):
+    with pytest.raises(ProviderError) as raised:
         client.propose(REQUEST)
+    assert raised.value.reason_code == "PROVIDER_TRUNCATED"
     assert usage_totals(db)["calls"] == 2 and db.billing_total_usd() > 0
 
 

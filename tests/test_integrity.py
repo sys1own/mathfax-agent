@@ -13,6 +13,8 @@ from click.testing import CliRunner
 from test_web_api_and_sse import approval, body, client_for, post, wait
 
 from mathfax_agent.cli import main
+from mathfax_agent.schemas.errors import IntegrityError
+from mathfax_agent.storage.manifest import MANIFEST_NAME, RunManifest
 
 
 @pytest.fixture(scope="module")
@@ -149,3 +151,9 @@ def test_a_workspace_that_never_published_is_unsealed_not_tampered(pristine, tmp
     result = CliRunner().invoke(main, ["resume", "--workspace", str(workspace)])
     assert result.exit_code == 2, result.output  # the certificates replay and the run is sealed again
     assert client.get(f"/api/v1/projects/{project_id}").json()["integrity"] == "VERIFIED"
+
+
+def test_a_workspace_sealed_by_an_earlier_build_is_refused_and_says_why(tmp_path) -> None:
+    (tmp_path / MANIFEST_NAME).write_text(json.dumps({"verdict": "CERTIFIED_MODEL_FOUND", "manifest_seal": "0" * 64}))
+    with pytest.raises(IntegrityError, match="sealed by an earlier build"):
+        RunManifest.read(tmp_path)

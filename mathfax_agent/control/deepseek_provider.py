@@ -110,6 +110,23 @@ class _Completion:
     usage: dict[str, Any]
 
 
+def _announcement(cycle: int, stage: str, model: str) -> dict[str, str]:
+    """What a call is, in words, for the processing log."""
+    if stage.startswith("stage_a"):
+        retry = " (retry with more room)" if stage.endswith("retry") else ""
+        return {"stage": "PROPOSE", "phase": "STAGE A REASONING",
+                "text": f"Cycle {cycle} · Stage A reasoning with {model}{retry}"}
+    if stage.startswith("stage_b"):
+        return {"stage": "PROPOSE", "phase": "STAGE B STRUCTURING",
+                "text": f"Cycle {cycle} · Stage B structuring the proposal with {model}"}
+    if stage.startswith("repair"):
+        return {"stage": "PROPOSE", "phase": "REPAIRING THE PROPOSAL",
+                "text": f"Cycle {cycle} · repairing a malformed proposal with {model}"}
+    what = "Formalising the request" if stage.startswith("autoformalize") else (
+        "Revising the formal statement" if stage.startswith("revise") else "Planner call")
+    return {"stage": "PLANNER", "phase": "PLANNING WITH FLASH", "text": f"{what} with {model}"}
+
+
 def closing_section(prose: str, limit: int = 1500) -> str:
     """The text from the last PROPOSAL marker (Stage A is told to end with one), else the tail."""
     at = prose.rfind("PROPOSAL")
@@ -123,6 +140,7 @@ class DeepSeekProvider:
         self, budget: BudgetGovernor, pricing_path: str | Path | None = None, api_key: str | None = None,
         progress: Callable[[str], None] | None = None, transport: httpx.BaseTransport | None = None,
         should_cancel: Callable[[], bool] | None = None,
+        activity: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.api_key = api_key or os.environ.get(KEY_ENV_VAR, "")
         if not self.api_key:
@@ -132,6 +150,7 @@ class DeepSeekProvider:
         self._progress = progress or (lambda _msg: None)
         self._transport = transport
         self._should_cancel = should_cancel
+        self._activity = activity
         self._dropped_params: set[str] = set()
 
     # ------------------------------------------------------------------ transport
@@ -161,7 +180,7 @@ class DeepSeekProvider:
         usage: dict[str, Any] | None = None
         accepted = False
         cancelled = False
-        start = time.monotonic()
+        start = counted = time.monotonic()
         try:
             with httpx.Client(timeout=timeout, transport=self._transport) as client, client.stream(
                     "POST", f"{self.pricing.base_url}/chat/completions", headers=headers, json=body) as response:
@@ -192,6 +211,9 @@ class DeepSeekProvider:
                             content.append(piece)
                             produced += len(piece)
                         finish = choice.get("finish_reason") or finish
+                    if self._activity and time.monotonic() - counted >= 1.0:
+                        counted = time.monotonic()
+                        self._activity({"tokens": produced // 4})
         except httpx.HTTPError as exc:
             if not accepted and not produced:
                 raise _Transient(f"{type(exc).__name__} contacting {self.pricing.base_url}") from exc
@@ -246,7 +268,10 @@ class DeepSeekProvider:
         if memo is not None:
             self._progress(f"cycle {request.cycle} {stage}: reused a completed call from the ledger ($0)")
             return memo["content"], CallUsage(model, 0, 0, 0, 0.0, "memo")
-        self._progress(f"cycle {request.cycle} {stage}: calling {model}")
+        if self._activity:
+            self._activity(_announcement(request.cycle, stage, model))
+        else:
+            self._progress(f"cycle {request.cycle} {stage}: calling {model}")
         done = self._send(model, messages, max_tokens, json_mode)
         usage = done.usage
         prompt = int(usage.get("prompt_tokens", 0))
@@ -260,6 +285,7 @@ class DeepSeekProvider:
                           "stage": stage, "estimated": bool(usage.get("estimated"))}
                 self.budget.settle(cost, request.role, model, request.cycle, usage=record, hold_id=hold_id,
                                    finish_reason="cancelled")
+                self._report_billed(stage, cost, prompt + completion)
             raise ProviderError("PROVIDER_CANCELLED", f"{model} stream cancelled by operator")
         if prompt == 0 and completion == 0:
             raise ProviderError("PROVIDER_NO_USAGE", "provider reported no token usage; refusing to settle $0")
@@ -269,6 +295,7 @@ class DeepSeekProvider:
             record["estimated"] = True
         self.budget.settle(cost, request.role, model, request.cycle, usage=record, hold_id=hold_id,
                            finish_reason=done.finish)
+        self._report_billed(stage, cost, prompt + completion)
         if done.finish == "length":
             raise ProviderError("PROVIDER_TRUNCATED",
                                 f"{model} hit the {max_tokens}-token limit (finish_reason=length); output discarded")
@@ -277,6 +304,10 @@ class DeepSeekProvider:
         self.budget.db.put(key, {"content": done.content, "finish_reason": done.finish, "model": model,
                                  "usage": record})
         return done.content, CallUsage(model, prompt, cached, completion, cost, done.finish)
+
+    def _report_billed(self, stage: str, cost: float, tokens: int) -> None:
+        if self._activity:
+            self._activity({"billed": cost, "stage": stage, "tokens": tokens})
 
     def _worst(self, model: str, messages: list[dict[str, str]], max_tokens: int) -> float:
         p = self.pricing.models[model]
@@ -386,9 +417,11 @@ class LazyDeepSeek:
 
     def __init__(self, budget: BudgetGovernor, pricing_path: str | Path | None = None,
                  progress: Callable[[str], None] | None = None, transport: httpx.BaseTransport | None = None,
-                 api_key: str | None = None, should_cancel: Callable[[], bool] | None = None) -> None:
+                 api_key: str | None = None, should_cancel: Callable[[], bool] | None = None,
+                 activity: Callable[[dict[str, Any]], None] | None = None) -> None:
         self._kwargs: dict[str, Any] = {"budget": budget, "pricing_path": pricing_path, "progress": progress,
-                                        "transport": transport, "api_key": api_key, "should_cancel": should_cancel}
+                                        "transport": transport, "api_key": api_key, "should_cancel": should_cancel,
+                                        "activity": activity}
         self._client: DeepSeekProvider | None = None
 
     def _get(self) -> DeepSeekProvider:

@@ -26,6 +26,7 @@
     projects: [], selected: null, view: null, parentId: null, tag: "Auto", plan: null, caps: null,
     source: null, streamRun: null, seen: new Set(), visited: new Set(), mode: null, runStarted: null,
     lastStepAt: null, trashed: [], confirmCap: null, busy: false, tab: "dossier", audited: new Map(),
+    revision: 0, planned: null, planning: null, starting: false, specBusy: false, phase: "", since: null, local: 0,
   };
 
   /* ---------------------------------------------------------------- API */
@@ -102,8 +103,14 @@
     if (fields.budget_usd !== undefined) $("budget").value = String(fields.budget_usd);
     countDirective();
   }
-  // Any edit makes the reviewed digest unapprovable, here and on the server.
+  function invalidatePlan(projectId) {
+    api(`/api/v1/plan/${encodeURIComponent(projectId)}/invalidate`, { method: "POST" })
+      .catch((e) => message(e.message));
+  }
+  // Any edit makes the reviewed digest unapprovable, here and on the server. The revision also catches an edit
+  // made while a plan is still in flight.
   function composerEdited() {
+    state.revision += 1;
     countDirective();
     message("");
     const plan = state.plan;
@@ -113,14 +120,45 @@
     $("approve-btn").disabled = true;
     $("review-status").textContent = "INVALIDATED";
     $("review-digest").textContent = "the composer changed: plan again";
-    api(`/api/v1/plan/${encodeURIComponent(plan.project_id)}/invalidate`, { method: "POST" })
-      .catch((e) => message(e.message));
+    invalidatePlan(plan.project_id);
   }
 
   function showPlan(card) {
-    state.plan = card;
+    const planned = state.planned;
+    const stale = Boolean(card && card.spec_digest && planned && card.project_id === planned.id
+      && state.revision !== planned.revision);
+    state.plan = stale ? { ...card, spec_digest: null, assumptions_digest: null } : card;
     $("review-card").hidden = !card;
-    if (card) UI.renderReview(card);
+    if (!card) return;
+    UI.renderReview(state.plan);
+    if (stale) {
+      $("review-status").textContent = "INVALIDATED";
+      $("review-digest").textContent = "the composer changed while planning: plan again";
+      invalidatePlan(card.project_id);
+    }
+  }
+
+  const shortTitle = (text) => (text.length > 70 ? `${text.slice(0, 69)}\u2026` : text).replace(/\s+/g, " ");
+
+  // While a plan is in flight the server lists its project as working: follow its log and spend.
+  function followPlan(token) {
+    const poll = async () => {
+      if (state.planning !== token) return;
+      await loadProjects();
+      const project = state.projects.find((p) => p.running && !token.known.has(p.project_id));
+      if (project) {
+        const log = await api(projectUrl("/log", project.project_id));
+        if (state.planning !== token) return;
+        log.forEach(addLog);
+        if (project.settled_usd !== null && project.settled_usd !== undefined) {
+          $("hud-spend").textContent = F.formatUsd(project.settled_usd);
+        }
+      } else if (Date.now() - token.beat >= 7000) {
+        token.beat = Date.now();
+        announce("PLANNER", `still formalising (${F.formatClock((token.beat - token.since) / 1000)} elapsed)\u2026`);
+      }
+    };
+    return setInterval(() => poll().catch(() => {}), 1500);
   }
 
   async function submit(kind) {
@@ -129,22 +167,47 @@
     state.busy = true;
     $("run-btn").disabled = $("plan-btn").disabled = true;
     showPlan(null);
-    message(kind === "plan" ? "Formalising and checking; nothing is searched\u2026" : "Starting\u2026", "info");
+    const revision = state.revision;
+    const planning = kind === "plan";
+    // shown at once, before the server answers; its own entries replace these
+    if (!(state.view && state.view.running)) resetDeck();
+    const title = shortTitle(payload.directive);
+    announce(planning ? "PLANNER" : "INIT", planning
+      ? `Planning with Flash: formalising "${title}" (nothing is searched)\u2026`
+      : `Starting verification for "${title}" (Cap: ${F.formatUsd(payload.fields.budget_usd, { kind: "cap" })})\u2026`);
+    state.starting = !planning;
+    let timer = null;
+    if (planning) {
+      state.planning = { known: new Set(state.projects.map((p) => p.project_id)), since: Date.now(), beat: Date.now() };
+      timer = followPlan(state.planning);
+    }
+    refreshProcessing();
+    message(planning ? "Formalising and checking; nothing is searched\u2026" : "Starting\u2026", "info");
     try {
-      const result = await api(kind === "plan" ? "/api/v1/plan" : "/api/v1/runs", { method: "POST", body: payload });
+      const result = await api(planning ? "/api/v1/plan" : "/api/v1/runs", { method: "POST", body: payload });
+      state.planning = null;
       if (result.refused) {
-        message(`PREFLIGHT_REFUSED (exit ${result.exit_code}, ${F.formatUsd(result.spent_usd)}): ${result.detail}`);
+        const text = `PREFLIGHT_REFUSED (exit ${result.exit_code}, ${F.formatUsd(result.spent_usd)}): ${result.detail}`;
+        announce("PREFLIGHT", text);
+        message(text);
         return;
       }
       message("");
+      if (planning) state.planned = { id: result.project_id, revision };
       await loadProjects();
       await openProject(result.project_id, { keepComposer: true });
     } catch (error) {
+      state.planning = null;
+      announce(planning ? "PLANNER" : "INIT", `${error.code}: ${error.message}`);
       message(`${error.code}: ${error.message}`);
       await loadProjects();
     } finally {
+      if (timer !== null) clearInterval(timer);
+      state.planning = null;
+      state.starting = false;
       state.busy = false;
       $("run-btn").disabled = $("plan-btn").disabled = false;
+      refreshProcessing();
     }
   }
   async function approve() {
@@ -152,6 +215,9 @@
     const payload = validComposer();
     if (!plan || !plan.spec_digest || !payload) return;
     $("approve-btn").disabled = true;
+    announce("INIT", "Approved; starting the search on the reviewed statement\u2026");
+    state.starting = true;
+    refreshProcessing();
     try {
       await api("/api/v1/runs", {
         method: "POST",
@@ -164,8 +230,12 @@
       await loadProjects();
       await openProject(plan.project_id, { keepComposer: true });
     } catch (error) {
+      announce("INIT", `${error.code}: ${error.message}`);
       message(`${error.code}: ${error.message}`);
       $("approve-btn").disabled = false;
+    } finally {
+      state.starting = false;
+      refreshProcessing();
     }
   }
   async function cancelPlan() {
@@ -262,7 +332,12 @@
     showPlan(null);
     setParent(null);
     setCollapsed(false);
-    $("directive").value = "";
+    for (const id of ["directive", "task-mode", "top-mode", "paradigm-hint", "carrier-hint", "recon-max"]) {
+      $(id).value = "";
+    }
+    $("budget").value = String(Math.min(0.5, state.caps ? state.caps.max_run_usd : 0.5));
+    state.revision += 1;
+    state.planned = null;
     countDirective();
     message("");
     resetDeck();
@@ -299,11 +374,16 @@
       && view.group !== "DRAFT");
     const run = view.runs[view.runs.length - 1];
     state.runStarted = run ? run.started_at : null;
-    for (const entry of await api(projectUrl("/log", id))) addLog(entry);
+    if (view.integrity === "TAMPERED") {  // the recorded history may announce a verdict: it is not replayed
+      announce("INTEGRITY", "this workspace failed its check; its processing history is not shown");
+    } else {
+      for (const entry of await api(projectUrl("/log", id))) addLog(entry);
+    }
     hydrateTelemetry(view);
     renderView();
     renderProjects();
-    if (view.running) {
+    if (view.running && view.run_id) {
+      expandLog();
       setAuditPill(null);
       UI.renderAudit(null);
       openStream(view.run_id);
@@ -322,7 +402,8 @@
       ? `${F.formatUsd(view.settled_usd)} / ${view.cap_usd === null ? "\u2014" : F.formatUsd(view.cap_usd, { kind: "cap" })}`
       : F.formatUsd(0);
     $("hud-spend").textContent = view ? $("top-spend").textContent : "\u2014";
-    $("pause-btn").disabled = $("stop-btn").disabled = !running;
+    const planRun = Boolean(view && view.runs.length && view.runs[view.runs.length - 1].kind === "plan");
+    $("pause-btn").disabled = $("stop-btn").disabled = !running || planRun;
     $("log-dot").classList.toggle("active", running);
     const tampered = Boolean(view && view.integrity === "TAMPERED");
     $("workspace").dataset.integrity = tampered ? "tampered" : "";
@@ -347,11 +428,40 @@
     paintModes();
     tick();
   }
+  // The violet glow means work is in flight. A finished, paused or tampered workspace never has it.
+  function processingLabel() {
+    const view = state.view;
+    if (view && view.integrity === "TAMPERED") return null;
+    if (state.planning) {
+      return state.phase && state.phase !== "PLANNING WITH FLASH"
+        ? `PLANNING WITH FLASH \u00B7 ${state.phase}` : "PLANNING WITH FLASH";
+    }
+    if (view && view.running) return `PROCESSING \u00B7 ${state.phase || "WORKING"}`;
+    if (state.starting) return "PROCESSING \u00B7 STARTING";
+    if (state.specBusy) return "PROCESSING \u00B7 REFRESHING SPEC";
+    return null;
+  }
+  function refreshProcessing() {
+    const label = processingLabel();
+    const deck = $("deck");
+    if (label) deck.dataset.processing = "true";
+    else delete deck.dataset.processing;
+    $("deck-status").hidden = !label;
+    if (!label) {
+      state.since = null;
+      return;
+    }
+    if (state.since === null) state.since = Date.now() / 1000;
+    const from = state.view && state.view.running && state.runStarted ? state.runStarted : state.since;
+    if ($("deck-phase").textContent !== label) $("deck-phase").textContent = label;
+    $("deck-clock").textContent = F.formatClock(Math.max(0, Date.now() / 1000 - from));
+  }
   function resetDeck() {
     state.visited = new Set();
     state.mode = null;
     state.seen = new Set();
-    state.runStarted = state.lastStepAt = null;
+    state.runStarted = state.lastStepAt = state.since = null;
+    state.phase = "";
     $("live-log-body").replaceChildren();
     $("log-count").textContent = "0";
     $("hud-cycle").textContent = $("hud-delta").textContent = $("hud-cache").textContent = "\u2014";
@@ -401,23 +511,42 @@
     const view = state.view;
     const end = view && view.running ? Date.now() / 1000 : state.lastStepAt;
     $("hud-elapsed").textContent = state.runStarted && end ? F.formatClock(end - state.runStarted) : "\u2014";
+    refreshProcessing();
   }
 
   /* ---------------------------------------------------------------- live log and stream */
+  function appendRow(mark, at, stage, text, follow) {
+    const body = $("live-log-body");
+    const stick = follow || body.scrollHeight - body.scrollTop - body.clientHeight < 24;
+    const row = el("li", mark);
+    const time = new Date(at * 1000).toLocaleTimeString([], { hour12: false });
+    row.append(el("span", "at", time), el("span", "stage", stage), el("span", "text", text));
+    body.append(row);
+    $("log-count").textContent = String(body.childElementCount);
+    if (stick) body.scrollTop = body.scrollHeight;
+    return row;
+  }
+  function expandLog() {
+    $("live-log-body").hidden = false;
+    $("log-toggle").setAttribute("aria-expanded", "true");
+  }
+  // An entry of the page's own, shown the moment a button is pressed and replaced by the server's.
+  function announce(stage, text) {
+    state.local += 1;
+    expandLog();
+    appendRow("info local", Date.now() / 1000, stage, text, true).dataset.key = `local:${state.local}`;
+  }
   function addLog(entry) {
     const key = `${entry.run_id}:${entry.id}`;
     if (state.seen.has(key)) return;
     state.seen.add(key);
-    const body = $("live-log-body");
-    const follow = body.scrollHeight - body.scrollTop - body.clientHeight < 24;
-    const row = el("li", entry.mark);
-    row.dataset.key = key;
-    const at = new Date(entry.at * 1000).toLocaleTimeString([], { hour12: false });
-    row.append(el("span", "at", at), el("span", "stage", entry.stage), el("span", "text", entry.text));
-    body.append(row);
-    $("log-count").textContent = String(body.childElementCount);
+    if (entry.stage === "INIT") {
+      for (const row of $("live-log-body").querySelectorAll("li.local")) row.remove();
+      state.phase = "";
+    }
+    if (entry.phase) state.phase = entry.phase;
+    appendRow(entry.mark, entry.at, entry.stage, entry.text, false).dataset.key = key;
     state.lastStepAt = Math.max(state.lastStepAt || 0, entry.at);
-    if (follow) body.scrollTop = body.scrollHeight;
   }
   function closeStream() {
     if (state.source) state.source.close();
@@ -435,7 +564,11 @@
     const on = (name, handler) => source.addEventListener(name, (event) => {
       if (state.selected === project) handler(JSON.parse(event.data));
     });
-    on("step_log", addLog);
+    on("step_log", (entry) => {
+      addLog(entry);
+      refreshProcessing();
+    });
+    on("budget_update", () => loadProjects().catch((e) => message(e.message)));
     on("telemetry", telemetry);
     on("certificate", () => {
       refreshEvidence();
@@ -465,7 +598,17 @@
   async function resume() {
     const view = state.view;
     if (!view || !view.run_id) return;
-    const budget = Number($("budget").value);
+    const raw = $("budget").value.trim();
+    const budget = Number(raw);
+    if (raw === "" || !Number.isFinite(budget) || budget < 0) {
+      const text = "Budget Cap must be zero or more.";
+      $("verdict-note").textContent = text;
+      message(text);
+      return;
+    }
+    announce("INIT", `Resuming from the last checkpoint (Cap: ${F.formatUsd(budget, { kind: "cap" })})\u2026`);
+    state.starting = true;
+    refreshProcessing();
     try {
       await api(`/api/v1/runs/${encodeURIComponent(view.run_id)}/resume`, {
         method: "POST", body: { budget_usd: budget, confirm_cap_increase: state.confirmCap === budget },
@@ -480,6 +623,10 @@
       } else {
         output(`${error.code}: ${error.message}`);
       }
+      announce("INIT", `${error.code}: ${error.message}`);
+    } finally {
+      state.starting = false;
+      refreshProcessing();
     }
   }
 
@@ -565,6 +712,8 @@
   async function makeSpec() {
     if (!state.selected) return;
     $("spec-btn").disabled = true;
+    state.specBusy = true;
+    refreshProcessing();
     try {
       const spec = await api(projectUrl("/spec"), { method: "POST", body: { commentary: $("spec-commentary").checked } });
       UI.renderSpec(spec);
@@ -572,6 +721,8 @@
       $("spec-cost").textContent = `${error.code}: ${error.message}`;
     } finally {
       $("spec-btn").disabled = false;
+      state.specBusy = false;
+      refreshProcessing();
     }
   }
   async function probe(body) {
@@ -612,7 +763,7 @@
   async function command(line) {
     const text = line.trim().replace(/^\//, "");
     if (!text) return output("");
-    const tagged = /^@project:(p-[0-9a-f]{10})$/.exec(text);
+    const tagged = /^@project:(\S+)$/.exec(text);
     if (tagged) return useProject(tagged[1]);
     const [name, ...rest] = text.split(/\s+/);
     if (!["status", "audit", "dossier", "spec", "log", "probe", "export"].includes(name)) return output(HELP);
@@ -698,7 +849,10 @@
       composerEdited();
     });
     $("composer-toggle").addEventListener("click", () => setCollapsed(!$("composer-body").hidden));
-    $("parent-clear").addEventListener("click", () => setParent(null));
+    $("parent-clear").addEventListener("click", () => {
+      setParent(null);
+      composerEdited();
+    });
     $("run-btn").addEventListener("click", () => submit("run"));
     $("plan-btn").addEventListener("click", () => submit("plan"));
     $("approve-btn").addEventListener("click", approve);

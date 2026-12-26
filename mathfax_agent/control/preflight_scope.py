@@ -37,6 +37,12 @@ def _refuse(reason: str) -> PreflightRefused:
     return PreflightRefused(f"preflight refused: {reason}")
 
 
+def _looks_like_a_path(source: str) -> bool:
+    if source.lower().endswith((".json", ".lean", ".txt")):
+        return True
+    return "/" in source and not any(c.isspace() or c in "=<>^*+" for c in source)
+
+
 def read_input(source: str, allow_file: bool = True) -> str:
     """`--spec` accepts a file path or the text itself. A server passes `allow_file=False`."""
     if "\x00" in source:
@@ -46,6 +52,8 @@ def read_input(source: str, allow_file: bool = True) -> str:
         try:
             if path.is_file():
                 return path.read_text(encoding="utf-8")
+            if _looks_like_a_path(source.strip()):
+                raise _refuse(f"no such specification file: {source.strip()[:200]}")
         except (OSError, UnicodeDecodeError) as exc:
             raise _refuse(f"the specification file is unreadable: {type(exc).__name__}") from exc
     return source

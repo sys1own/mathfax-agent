@@ -48,20 +48,22 @@
   // \( \), \[ \] and $$ $$ outside code; a single $ stays a dollar sign because the reports quote USD.
   function renderMarkdown(target, source) {
     const math = [];
+    // placeholders carry a fresh random tag, so that no text in a report can stand in for a formula
+    const mark = `\u27E6${Math.random().toString(36).slice(2, 10)}:`;
     const parts = String(source || "").replace(/<!--[\s\S]*?-->/g, "").split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/);
     const protectedText = parts.map((part, i) => (i % 2 ? part
       : part.replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)/g, (_m, a, b, c) => {
         math.push({ tex: a ?? b ?? c, display: c === undefined });
-        return `\u27E6M${math.length - 1}\u27E7`;
+        return `${mark}${math.length - 1}\u27E7`;
       }))).join("");
     target.innerHTML = window.marked.parse(protectedText,
       { renderer: markdownRenderer(), mangle: false, headerIds: false });
     if (!math.length) return;
     const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
     const nodes = [];
-    while (walker.nextNode()) if (walker.currentNode.nodeValue.includes("\u27E6M")) nodes.push(walker.currentNode);
+    while (walker.nextNode()) if (walker.currentNode.nodeValue.includes(mark)) nodes.push(walker.currentNode);
     for (const node of nodes) {
-      node.replaceWith(...node.nodeValue.split(/\u27E6M(\d+)\u27E7/).map((piece, i) => {
+      node.replaceWith(...node.nodeValue.split(new RegExp(`${mark}(\\d+)\u27E7`)).map((piece, i) => {
         if (i % 2 === 0) return document.createTextNode(piece);
         const item = math[Number(piece)];
         return tex(item.tex, item.display);
@@ -281,6 +283,6 @@
   $("proof-select").addEventListener("change", showProof);
 
   window.MathfaxInspector = {
-    el, renderReview, renderDossier, renderSpec, renderFrontier, renderProbe, renderAudit,
+    el, renderReview, renderDossier, renderSpec, renderFrontier, renderProbe, renderAudit, renderMarkdown,
   };
 })();

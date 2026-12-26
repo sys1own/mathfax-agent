@@ -12,7 +12,7 @@ import os
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import Any
 
@@ -31,6 +31,7 @@ from mathfax_agent.docs_writer.publish import publish
 from mathfax_agent.governance.budget_governor import BudgetGovernor, usage_totals
 from mathfax_agent.sandbox.toolchain import check_overrides
 from mathfax_agent.schemas.errors import MathfaxError
+from mathfax_agent.service.activity import Activity
 from mathfax_agent.service.config import CARRIER_HINTS, ServerConfig
 from mathfax_agent.service.errors import ServiceError, not_found
 from mathfax_agent.service.project_service import ProjectStore
@@ -63,6 +64,7 @@ class RunManager:
         self._lock = threading.RLock()
         self._threads: dict[str, threading.Thread] = {}
         self._signals: dict[str, str] = {}
+        self._activities: dict[str, Activity] = {}
 
     # ------------------------------------------------------------------ shared pieces
     def options(self, fields: dict[str, Any]) -> RunOptions:
@@ -71,14 +73,15 @@ class RunManager:
             max_cycles=MAX_CYCLES, task_mode=fields["task_mode"], paradigm_hint=fields["paradigm_hint"],
             carrier_hint=CARRIER_HINTS[fields["carrier_hint"]], recon_max_n=fields["recon_max_n"])
 
-    def provider_factory(self, say, should_cancel):
+    def provider_factory(self, say, should_cancel, activity=None):
         if self.config.provider_factory:
             return self.config.provider_factory
 
         def make(budget: BudgetGovernor, options: RunOptions, _emit: Event) -> Provider:
             if options.provider == "scripted":
                 return ScriptedProvider(budget, load_pricing(options.pricing_path))
-            return LazyDeepSeek(budget, options.pricing_path, progress=say, should_cancel=should_cancel)
+            return LazyDeepSeek(budget, options.pricing_path, progress=say, should_cancel=should_cancel,
+                                activity=activity)
         return make
 
     def scrub(self, text: str) -> str:
@@ -205,6 +208,7 @@ class RunManager:
                 self.store.update(project_id, error=None, runs=[
                     *meta["runs"], {"run_id": run_id, "kind": kind, "started_at": time.time()}])
                 self.broker.publish(run_id, "state", {"status": "RUNNING", "kind": kind, "project_id": project_id})
+                self._step(run_id, "INIT", self._opening(kind, self.store.read(project_id), kwargs))
                 thread = threading.Thread(target=self._work, args=(run_id, project_id, kind), kwargs=kwargs,
                                           daemon=True)
                 self._threads[run_id] = thread
@@ -214,9 +218,45 @@ class RunManager:
                 raise
         return {"run_id": run_id, "project_id": project_id, "status": "RUNNING"}
 
-    def _step(self, run_id: str, stage: str, text: str, mark: str = "info") -> None:
+    def _opening(self, kind: str, meta: dict[str, Any], kwargs: dict[str, Any]) -> str:
+        request = meta["request"]
+        fields = request.get("fields") or {}
+        title = " ".join(request.get("directive", "").split())
+        title = title if len(title) <= 70 else f"{title[:69]}…"
+        verb = {"run": "Starting verification for", "approve": "Approved; starting the search for",
+                "resume": "Resuming", "plan": "Planning (nothing is searched)"}[kind]
+        mode = (fields.get("task_mode") or "Auto Primal-Dual").replace("_", " ").title()
+        cap = kwargs.get("budget_usd")
+        cap = fields.get("budget_usd") if cap is None else cap
+        shown = "server default" if cap is None else f"${cap:.2f}"
+        return f'{verb} "{title}" (Mode: {mode}, Cap: {shown})'
+
+    def _step(self, run_id: str, stage: str, text: str, mark: str = "info", **extra: Any) -> None:
         self.broker.publish(run_id, "step_log", {"stage": stage, "mark": mark, "text": self.scrub(text),
-                                                 "at": time.time()})
+                                                 "at": time.time(), **extra})
+
+    def activity(self, run_id: str) -> Activity:
+        activity = Activity(lambda stage, text, extra: self._step(run_id, stage, text, **extra))
+        self._activities[run_id] = activity
+        return activity
+
+    def reporter(self, run_id: str, project_id: str, activity: Activity) -> Callable[[dict[str, Any]], None]:
+        """What the provider says about its calls: what started, how far it is and what it cost."""
+        def report(data: dict[str, Any]) -> None:
+            if "billed" in data:
+                what = "formalisation" if data["stage"].startswith(("autoformalize", "revise")) \
+                    else data["stage"].replace("_", " ")
+                activity.note("BILLED", f"{what} billed ${data['billed']:.4f} ({data['tokens']:,} tokens)")
+                if data["stage"].startswith(("autoformalize", "revise")):  # the gate runs next, without a model
+                    activity.phase("AUDIT", "AUTOFORMALIZATION AUDIT",
+                                   "Auditing the formal statement (Lean elaboration and probes)")
+                self._telemetry(run_id, project_id, {})
+                self.broker.publish(run_id, "budget_update", {"project_id": project_id})
+            elif "phase" in data:
+                activity.phase(data["stage"], data["phase"], data["text"])
+            else:
+                activity.tokens(data["tokens"])
+        return report
 
     def _telemetry(self, run_id: str, project_id: str, extra: dict[str, Any]) -> None:
         db = StateDB(self.store.workspace(project_id), read_only=True)
@@ -231,6 +271,10 @@ class RunManager:
 
     def _on_event(self, run_id: str, project_id: str, event: dict[str, Any]) -> None:
         kind = event["type"]
+        if kind == "phase":
+            if activity := self._activities.get(run_id):
+                activity.phase(event["stage"], event["phase"], event["text"])
+            return
         if kind == "autoformalization_audit":
             bad = [f for f in event["findings"] if f["severity"] == "REJECT"]
             self._step(run_id, "AUDIT", "autoformalization audit "
@@ -252,27 +296,34 @@ class RunManager:
             self._telemetry(run_id, project_id, {k: event[k] for k in ("cycle", "mode", "delta_p", "p_impossible")})
         elif kind == "provider":
             self._step(run_id, "MODEL", event["message"])
+        elif kind == "closing_reserve":
+            self._step(run_id, "BUDGET", f"cycle {event['cycle']}: the search budget is spent; one closing cycle "
+                       f"is paid from the protected reserve (${event['available_usd']:.4f} left)", "warn")
 
     def _work(self, run_id: str, project_id: str, kind: str, *, directive: str = "",
               fields: dict[str, Any] | None = None, parent_id: str | None = None, budget_usd: float | None = None,
               max_cycles: int | None = None) -> None:
         workspace = self.store.workspace(project_id)
 
+        activity = self.activity(run_id)
+
         def on_event(event: dict[str, Any]) -> None:
             self._on_event(run_id, project_id, event)
 
         factory = self.provider_factory(lambda line: self._step(run_id, "MODEL", line),
-                                        lambda: self._signals.get(run_id) == "STOP")
+                                        lambda: self._signals.get(run_id) == "STOP",
+                                        self.reporter(run_id, project_id, activity))
         common = {"on_event": on_event, "provider_factory": factory, "control": lambda: self._signals.get(run_id)}
         terminal: tuple[str, dict[str, Any]]
         try:
-            if kind == "run":
-                self._step(run_id, "PREFLIGHT", "request accepted; formalising and checking the statement")
-                result = start_run(directive, workspace, self.options(fields), approve=False, allow_file=False,
-                                   **common)
-            else:
-                result = resume_run(workspace, approve=kind == "approve", budget_usd=budget_usd,
-                                    max_cycles=max_cycles, **common)
+            with activity:
+                if kind == "run":
+                    self._step(run_id, "PREFLIGHT", "request accepted; formalising and checking the statement")
+                    result = start_run(directive, workspace, self.options(fields), approve=False, allow_file=False,
+                                       **common)
+                else:
+                    result = resume_run(workspace, approve=kind == "approve", budget_usd=budget_usd,
+                                        max_cycles=max_cycles, **common)
             terminal = ("run_completed", self._finish(run_id, project_id, result, directive, fields))
         except MathfaxError as exc:
             terminal = ("run_failed", self._record_error(project_id, exc.reason_code, str(exc), int(exc.exit_code)))
@@ -281,6 +332,7 @@ class RunManager:
             terminal = ("run_failed", self._record_error(project_id, "INTERNAL_ERROR", type(exc).__name__, 1))
         finally:
             self._signals.pop(run_id, None)
+            self._activities.pop(run_id, None)
         self.store.running.discard(project_id)
         self.engine.release()
         # published last, so that a client reacting to it sees the project idle and the engine free

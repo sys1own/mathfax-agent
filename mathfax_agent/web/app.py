@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from mathfax_agent.schemas.errors import MathfaxError, PreflightRefused
 from mathfax_agent.service.config import ServerConfig, composer_fields, directive_text
-from mathfax_agent.service.errors import ServiceError
+from mathfax_agent.service.errors import ServiceError, not_found
 from mathfax_agent.service.evidence import EvidenceService
 from mathfax_agent.service.plan_service import PlanService
 from mathfax_agent.service.probe_service import ProbeService
@@ -27,7 +27,8 @@ STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; "
        "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
-_TAG = re.compile(r"@project:(p-[0-9a-f]{10})")
+_TAG = re.compile(r"@project:([A-Za-z0-9_\-]*)")
+_PROJECT_ID = re.compile(r"p-[0-9a-f]{10}")
 
 
 def _error(status: int, code: str, detail: str, **extra: Any) -> JSONResponse:
@@ -44,6 +45,8 @@ def _request_parts(payload: dict[str, Any], max_run_usd: float) -> tuple[str, di
     if len(tags) > 1:
         raise ServiceError(400, "BAD_REQUEST", "use one @project:<id> tag per request")
     if tags:
+        if not _PROJECT_ID.fullmatch(tags[0]):
+            raise not_found("project")
         parent, directive = tags[0], _TAG.sub("", directive).strip()
     return directive, composer_fields(payload.get("fields"), max_run_usd), parent
 

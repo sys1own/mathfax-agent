@@ -108,6 +108,8 @@ def test_a_run_that_failed_before_formalising_can_simply_be_run_again(tmp_path, 
     assert first.exit_code == 1 and "PROVIDER_AUTH_FAILED" in first.output
     status = CliRunner().invoke(main, ["audit", "--workspace", str(tmp_path / "w")])
     assert status.exit_code == 1 and "ERRORED_UNSEALED" in status.output
+    shown = CliRunner().invoke(main, ["status", "--workspace", str(tmp_path / "w")])
+    assert "verdict=ERRORED_UNSEALED reason=PROVIDER_AUTH_FAILED" in shown.output, shown.output
     provider["now"] = Draft()
     second = CliRunner().invoke(main, arguments)
     assert "PAUSED_AWAITING_SPEC_APPROVAL" in second.output, second.output

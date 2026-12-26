@@ -168,7 +168,9 @@ def status(workspace) -> None:
     state = verify_state(workspace)
     db = _read(workspace)
     store = RunStore(db)
-    verdict = db.get("verdict") or {"verdict": "RUNNING_OR_INTERRUPTED", "reason_code": "-"}
+    failed = db.get("start_error")
+    verdict = db.get("verdict") or ({"verdict": "ERRORED_UNSEALED", "reason_code": failed["code"]} if failed
+                                    else {"verdict": "RUNNING_OR_INTERRUPTED", "reason_code": "-"})
     cycles = store.cycles()
     click.echo(f"verdict={verdict['verdict']} reason={verdict['reason_code']}")
     click.echo(f"integrity={state}" + ("" if state == "VERIFIED" else " (nothing here is sealed evidence)"))

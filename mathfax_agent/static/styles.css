@@ -141,7 +141,7 @@ textarea.well-input { width: 100%; resize: vertical; line-height: 1.55; }
 .verdict-run { color: var(--violet-bright); background: var(--violet-tint); border-color: var(--border-violet); }
 
 /* ---------------------------------------------------------------- workspace and cards */
-.workspace { position: relative; min-width: 0; min-height: 0; overflow-y: auto; padding: 14px 16px 40px; display: flex;
+.workspace { position: relative; min-width: 0; min-height: 0; overflow-y: auto; padding: 24px 24px 40px; display: flex;
   flex-direction: column; gap: 12px; }
 .workspace > * { flex: 0 0 auto; }
 .card { border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--bg-card);
@@ -152,8 +152,32 @@ textarea.well-input { width: 100%; resize: vertical; line-height: 1.55; }
 
 /* ---------------------------------------------------------------- telemetry deck */
 .deck { padding: 4px 14px 10px; }
+/* a breathing violet perimeter while work is in flight; the workspace padding leaves room for its halo */
+.deck[data-processing="true"] { animation: mathfax-deck-pulse 2.6s ease-in-out infinite; }
+@keyframes mathfax-deck-pulse {
+  0%, 100% { border-color: rgba(139, 92, 246, 0.30);
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.20), 0 0 14px rgba(139, 92, 246, 0.08),
+      inset 0 0 12px rgba(139, 92, 246, 0); }
+  50% { border-color: rgba(167, 139, 250, 0.62);
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.44), 0 0 24px rgba(139, 92, 246, 0.22),
+      inset 0 0 12px rgba(139, 92, 246, 0.05); }
+}
+.deck-status { display: flex; align-items: center; gap: 8px; padding: 8px 2px 0; color: var(--violet-bright);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.08em; }
+.deck-status .mono { margin-left: auto; color: var(--ink-muted); font-weight: 400; letter-spacing: 0; }
+.deck-dot { flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--violet-bright);
+  animation: mathfax-dot-pulse 1.3s ease-in-out infinite; }
+@keyframes mathfax-dot-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(167, 139, 250, 0.6); }
+  50% { box-shadow: 0 0 0 4px rgba(167, 139, 250, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deck[data-processing="true"] { animation: none; border-color: rgba(167, 139, 250, 0.62);
+    box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.44); }
+  .deck-dot { animation: none; }
+}
 /* the generous padding keeps the breathing halo of the first and last node inside the scroll box */
-.mode-strip { display: flex; align-items: center; overflow-x: auto; padding: 14px 12px; margin: 0 -10px; }
+.mode-strip { display: flex; align-items: center; overflow-x: auto; padding: 16px 12px; margin: 0 -10px; }
 .mode-node { display: flex; align-items: center; gap: 7px; flex: 0 0 auto; color: var(--ink-faint); font-size: 12px;
   white-space: nowrap; }
 .node-dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--border-strong);

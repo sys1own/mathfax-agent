@@ -166,7 +166,8 @@ FALSE_REQUEST = "Decide whether 'for every integer n, n^2 > n + 5' is true"
 FALSE_DRAFT = {
     "spec_id": "square_bound", "problem_class": "INTEGER_SYSTEM", "claim_shape": "UNIVERSAL",
     "symbols": [{"name": "n", "sort": "Int"}], "conclusion": "n^2 > n + 5",
-    "sanity_cases": _cases((0, 10, -10), lambda n: not n * n > n + 5),
+    "sanity_cases": [{"case_id": f"c{i}", "conclusion_holds": n * n > n + 5, "assignment": {"n": n}}
+                     for i, n in enumerate((0, 10, -10))],
 }
 AS_EXISTENCE = {
     "spec_id": "square_bound", "problem_class": "INTEGER_SYSTEM", "claim_shape": "EXISTS",
@@ -212,7 +213,7 @@ def test_searching_for_an_instance_of_a_universal_claim_is_rejected() -> None:
 def test_a_true_universal_claim_is_proved_by_refuting_its_counterexamples(tmp_path) -> None:
     draft = {"spec_id": "square_sign", "problem_class": "REAL_SEMIALGEBRAIC", "claim_shape": "UNIVERSAL",
              "symbols": [{"name": "x", "sort": "Real"}], "conclusion": "x^2 >= 0",
-             "sanity_cases": [{"case_id": f"c{i}", "expected_satisfies": False, "assignment": {"x": i - 1}}
+             "sanity_cases": [{"case_id": f"c{i}", "conclusion_holds": True, "assignment": {"x": i - 1}}
                               for i in range(3)]}
     done, spec, _ = _run(tmp_path, "Prove that x^2 >= 0 for all real numbers x", draft)
     assert done.verdict == "DEFINITIVE_INFEASIBILITY_CERTIFIED"
@@ -236,6 +237,48 @@ def test_a_quantified_conclusion_is_negated_by_flipping_its_quantifier() -> None
     negate_conclusion(data)
     assert data["constraints"] == [{"axiom_id": "negated_conclusion", "expr": "not (op(x, y) == op(y, x))",
                                     "exists": ["x", "y"]}]
+
+
+def test_a_claim_states_its_quantifiers() -> None:
+    spec = {"claim_shape": "EXISTS", "constraints": [
+        {"axiom_id": "i", "expr": "op(x, x) == x", "forall": ["x"]},
+        {"axiom_id": "n", "expr": "op(x, y) != op(y, x)", "exists": ["x", "y"]}]}
+    assert claim_statement(spec) == ("Some object satisfies: (for all x: op(x, x) == x) and "
+                                     "(for some x, y: op(x, y) != op(y, x))")
+
+
+def test_a_claim_states_its_variable_bounds() -> None:
+    spec = {"claim_shape": "EXISTS", "constraints": [{"axiom_id": "a", "expr": "x^2 - 61*y^2 == 1"}],
+            "symbols": [{"name": "x", "kind": "VARIABLE", "lower": "1"},
+                        {"name": "y", "kind": "VARIABLE", "lower": "1", "upper": "9"}]}
+    assert claim_statement(spec) == "Some object satisfies: x^2 - 61*y^2 == 1 and x >= 1 and y >= 1 and y <= 9"
+
+
+def test_universal_sanity_cases_say_what_they_judge() -> None:
+    draft = json.loads(json.dumps(FALSE_DRAFT))
+    draft["constraints"] = [{"axiom_id": "h", "expr": "n >= 0"}]
+    draft["sanity_cases"] = [
+        {"case_id": "holds", "conclusion_holds": True, "assignment": {"n": 10}},
+        {"case_id": "counter", "conclusion_holds": False, "assignment": {"n": 0}},
+        {"case_id": "outside", "conclusion_holds": False, "hypotheses_hold": False, "assignment": {"n": -1}},
+    ]
+    negate_conclusion(draft)
+    assert [c["expected_satisfies"] for c in draft["sanity_cases"]] == [False, True, False]
+    ambiguous = json.loads(json.dumps(FALSE_DRAFT))  # "expected_satisfies" could judge either the claim or its negation
+    ambiguous["sanity_cases"] = _cases((0, 10, -10), lambda n: n * n > n + 5)
+    with pytest.raises(ValueError, match="conclusion_holds"):
+        negate_conclusion(ambiguous)
+
+
+def test_quantifying_declared_unknowns_in_a_universal_conclusion_changes_nothing() -> None:
+    base = {"claim_shape": "UNIVERSAL", "problem_class": "INTEGER_SYSTEM", "symbols": [{"name": "n", "sort": "Int"}]}
+    data = {**base, "conclusion": {"expr": "n^2 >= n", "forall": ["n"]}}
+    negate_conclusion(data)
+    assert data["constraints"] == [{"axiom_id": "negated_conclusion", "expr": "not (n^2 >= n)"}]
+    for quantified in ({"exists": ["n"]}, {"forall": ["m"]}):  # these say something else, so they are kept
+        data = {**base, "conclusion": {"expr": "n^2 >= m", **quantified}}
+        negate_conclusion(data)
+        assert set(data["constraints"][0]) - {"axiom_id", "expr"}
 
 
 @pytest.mark.parametrize("draft", [{}, {"claim_shape": "UNIVERSAL"}, {"claim_shape": "EXISTS", "conclusion": "x"}])

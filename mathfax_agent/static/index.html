@@ -67,6 +67,11 @@
 
     <main class="workspace" id="workspace">
       <section class="card deck" id="deck" aria-label="Search telemetry">
+        <div class="deck-status" id="deck-status" hidden>
+          <span class="deck-dot" aria-hidden="true"></span>
+          <span id="deck-phase" role="status">PROCESSING</span>
+          <span class="mono" id="deck-clock">0:00</span>
+        </div>
         <div class="mode-strip" id="mode-strip">
           <div class="mode-node" data-mode="MODE_RECON_SCOUT" title="Cycle 0: everything that needs no model call"><span class="node-dot"></span><span class="node-label">Recon Scout</span></div>
           <span class="mode-conn"></span>

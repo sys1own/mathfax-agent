@@ -62,6 +62,8 @@ A deterministic preflight refuses empty, control-character and non-mathematical 
 
 If the gate rejects the model's draft, its findings go back to the model, with exact evaluation of every mislabelled sanity case, for up to two revisions. Because a model could pass by weakening its own examples, a revised statement is never approved in advance: the run pauses even with `--approve-spec`, and the audit records what was rejected. The warning `NO_ACCEPTING_EXAMPLE` means no sanity case satisfies the statement, so check that it does not ask for too much. Measured success rates are in [docs/audit/FORMALIZATION_REPORT.md](docs/audit/FORMALIZATION_REPORT.md).
 
+A formalization also states what the request claims. For "there is" and "there is no" the locked system describes the object in question. For "for every ..." claims the run searches for a counterexample: a model found means the claim is refuted, and a certified proof that none exists means it is proved. The review card, the result banner and the dossier say which, with every bound and quantifier.
+
 ### Engines
 
 | Engine | What certifies |
@@ -227,7 +229,7 @@ The server listens on `127.0.0.1:8000`. Everything the page needs is served from
 
 ### While it runs
 
-The telemetry deck shows the controller's mode, a primal/dual belief meter, the progress increment, prompt-cache hit rate, time and spend, above a live log that survives a reload. **Pause** finishes the cycle in flight and then stops at a checkpoint. **Stop** also cancels the model call in flight. Both can be resumed. The belief meter only steers the search; it certifies nothing.
+The telemetry deck shows the controller's mode, a primal/dual belief meter, the progress increment, prompt-cache hit rate, time and spend, above a live log that survives a reload. A log line appears as soon as you press a button, each slow step is announced before it starts, a model call reports progress every few seconds, and spend updates after every billed call. A violet glow around the deck means work is in flight. **Pause** finishes the cycle in flight and then stops at a checkpoint. **Stop** also cancels the model call in flight. Both can be resumed. The belief meter only steers the search; it certifies nothing.
 
 ### Inspector
 
@@ -272,7 +274,7 @@ docs/                          specifications, blueprints, verification report
 tests/
 ```
 
-`mathfax_agent/frozen_core/FROZEN_CORE.lock` pins the hashes of the verification core and the Rust sources. A run records the Merkle root and refuses to audit under a different one. `scripts/seal_frozen_core.py` reseals after a deliberate change.
+`mathfax_agent/frozen_core/FROZEN_CORE.lock` pins the hashes of the verification core and the Rust sources. A run records the Merkle root and refuses to audit under a different one. `scripts/seal_frozen_core.py` reseals after a deliberate change. A workspace sealed by an earlier build fails the audit of a later one (exit 6); audit it with the build that sealed it, or run the request again.
 
 ---
 
@@ -302,7 +304,7 @@ The live tests call the DeepSeek API and spend money, each run under its own cap
 pytest -m live tests/test_live_mathfax_deepseek.py
 ```
 
-Observed results are in [docs/audit/LIVE_BASE_VERIFICATION_REPORT.md](docs/audit/LIVE_BASE_VERIFICATION_REPORT.md).
+Observed results are in [docs/audit/INITIAL_OPERATIONAL_CERTIFICATION_REPORT.md](docs/audit/INITIAL_OPERATIONAL_CERTIFICATION_REPORT.md); the earlier base verification is in [docs/audit/LIVE_BASE_VERIFICATION_REPORT.md](docs/audit/LIVE_BASE_VERIFICATION_REPORT.md).
 
 ## License
 

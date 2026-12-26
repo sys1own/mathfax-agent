@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+import uuid
 from typing import Any
 
 from mathfax_agent.control.live_pipeline import start_run
@@ -25,20 +27,41 @@ class PlanService:
         check_overrides()
         with self.runs.exclusive():
             project_id = self.store.create(directive, fields, parent_id)["project_id"]
-            factory = self.runs.provider_factory(lambda _line: None, lambda: False)
+            run_id = f"r-{uuid.uuid4().hex[:12]}"
+            self.store.running.add(project_id)  # listed as working, so the page can follow its log and spend
             try:
-                result = start_run(directive, self.store.workspace(project_id), self.runs.options(fields),
-                                   approve=False, provider_factory=factory, allow_file=False)
-                self.runs.record_outcome(project_id, result, directive, fields)
-            except MathfaxError as exc:
-                detail = self.runs.scrub(str(exc))
-                self.store.update(project_id, error={"code": exc.reason_code, "detail": detail})
-                spent = self.store.ledger(project_id)["settled_usd"]
-                if not spent:  # nothing was billed and nothing formalised: leave no broken project behind
-                    self.store.discard(project_id)
-                    project_id = None
-                raise ServiceError(422, exc.reason_code, detail, project_id=project_id, spent_usd=spent) from exc
+                self.store.update(project_id, runs=[{"run_id": run_id, "kind": "plan", "started_at": time.time()}])
+                self._formalise(run_id, project_id, directive, fields)
+            finally:
+                self.store.running.discard(project_id)
         return self.card(project_id)
+
+    def _formalise(self, run_id: str, project_id: str, directive: str, fields: dict[str, Any]) -> None:
+        runs = self.runs
+        runs._step(run_id, "INIT", runs._opening("plan", self.store.read(project_id), {}))
+        activity = runs.activity(run_id)
+        factory = runs.provider_factory(lambda line: runs._step(run_id, "MODEL", line), lambda: False,
+                                        runs.reporter(run_id, project_id, activity))
+        try:
+            with activity:
+                result = start_run(directive, self.store.workspace(project_id), runs.options(fields),
+                                   approve=False, provider_factory=factory, allow_file=False,
+                                   on_event=lambda event: runs._on_event(run_id, project_id, event))
+                runs.record_outcome(project_id, result, directive, fields)
+        except MathfaxError as exc:
+            detail = runs.scrub(str(exc))
+            self.store.update(project_id, error={"code": exc.reason_code, "detail": detail})
+            runs.broker.publish(run_id, "run_failed", {"code": exc.reason_code, "detail": detail}, terminal=True)
+            spent = self.store.ledger(project_id)["settled_usd"]
+            if not spent:  # nothing was billed and nothing formalised: leave no broken project behind
+                self.store.discard(project_id)
+                project_id = None
+            raise ServiceError(422, exc.reason_code, detail, project_id=project_id, spent_usd=spent) from exc
+        except Exception:
+            runs.broker.publish(run_id, "run_failed", {"code": "INTERNAL_ERROR"}, terminal=True)
+            raise
+        runs.broker.publish(run_id, "run_completed", {"project_id": project_id, "verdict": result.verdict},
+                            terminal=True)
 
     def card(self, project_id: str) -> dict[str, Any]:
         """The review card of a project: the Lean statement, the audit and the digests an approval must quote."""

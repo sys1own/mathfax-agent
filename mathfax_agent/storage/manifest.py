@@ -47,6 +47,9 @@ class RunManifest(BaseModel):
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             seal = data.pop("manifest_seal")
+            if "verdict" in data and "ledger_seals" not in data:  # still refused, but not called tampering
+                raise IntegrityError("run_manifest.json was sealed by an earlier build; this build cannot verify "
+                                     "it (audit it with the build that sealed it, or run the request again)")
             manifest = cls.model_validate(data)
         except (OSError, ValueError, KeyError, AttributeError) as exc:
             raise IntegrityError(f"run_manifest.json unreadable: {exc}") from exc

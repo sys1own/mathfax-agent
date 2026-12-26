@@ -175,7 +175,10 @@ def test_stream_is_replayable_and_ends_exactly_once(solved) -> None:
     headers = client.get(f"/api/v1/runs/{run['run_id']}/events").headers
     assert headers["x-accel-buffering"] == "no" and "no-transform" in headers["cache-control"]
     log = client.get(f"/api/v1/projects/{card['project_id']}/log").json()
-    assert [(e["run_id"], e["id"]) for e in log] == [(run["run_id"], i) for i, k, _ in all_events if k == "step_log"]
+    searched = [(e["run_id"], e["id"]) for e in log if e["run_id"] == run["run_id"]]
+    assert searched == [(run["run_id"], i) for i, k, _ in all_events if k == "step_log"]
+    planned = log[:len(log) - len(searched)]  # the planning steps stay in the log, so a reload still shows them
+    assert planned[0]["stage"] == "INIT" and len({e["run_id"] for e in planned}) == 1
     assert client.get("/api/v1/runs/r-000000000000/events").status_code == 404
 
 

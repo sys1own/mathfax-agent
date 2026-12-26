@@ -6,7 +6,10 @@ A probe is a convenience check. It never creates a certificate and never changes
 from __future__ import annotations
 
 import json
+import math
+import re
 from fractions import Fraction
+from typing import Any
 
 from mathfax_agent.composition.engines import coloring, finite_model
 from mathfax_agent.frozen_core.mathir_compiler import CompiledProblem
@@ -16,6 +19,30 @@ from mathfax_agent.schemas.mathir import ProblemClass
 from mathfax_agent.sim import sanity_evaluator
 
 MAX_FAMILY_ORDER = 200
+MAX_DIGITS = 200
+_NUMBER = re.compile(r"\s*-?\d+(\.\d+)?(\s*/\s*\d+)?\s*")
+
+
+def check_values(value: Any, depth: int = 0) -> None:
+    """Only finite numbers, short plain strings and shallow containers may reach the exact evaluator.
+
+    Exponent notation is refused in strings: `1e999999999` would be expanded digit by digit.
+    """
+    if depth > 3:
+        raise SpecError("the point is nested too deeply")
+    if isinstance(value, bool) or value is None:
+        raise SpecError("the point must hold numbers, not true, false or null")
+    if isinstance(value, float) and not math.isfinite(value):
+        raise SpecError("the point contains a non-finite number")
+    if isinstance(value, str) and (len(value) > MAX_DIGITS or not _NUMBER.fullmatch(value)):
+        raise SpecError("write values as integers, fractions such as 3/4, or plain decimals")
+    if isinstance(value, int) and abs(value) >= 10**MAX_DIGITS:
+        raise SpecError("a value is too large")
+    if isinstance(value, dict | list):
+        if len(value) > 500:
+            raise SpecError("the point has too many entries")
+        for item in value.values() if isinstance(value, dict) else value:
+            check_values(item, depth + 1)
 
 
 def probe_point(cp: CompiledProblem, point_json: str) -> str:
@@ -23,6 +50,11 @@ def probe_point(cp: CompiledProblem, point_json: str) -> str:
         point = json.loads(point_json)
         if not isinstance(point, dict):
             raise SpecError("--point must be a JSON object")
+        check_values(point)
+        known = ["coloring"] if cp.problem_class is ProblemClass.HYPERGRAPH_COLORING else list(cp.var_names)
+        unknown = sorted(set(point) - set(known))
+        if unknown:
+            raise SpecError(f"--point has unknown keys {unknown[:5]}; this problem takes {known}")
         if cp.problem_class is ProblemClass.HYPERGRAPH_COLORING:
             s = cp.spec.structure
             colors = [int(x) for x in point["coloring"]]

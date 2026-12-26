@@ -186,7 +186,9 @@ def test_l5_budget_checkpoint_resume_and_cache_telemetry(root) -> None:
     assert code in (3, 4, 5), output  # nobody knows an answer, so nothing may be certified
     rows = ledger(ws)
     assert rows[:len(first)] == first
-    bought = [(r["cycle"], r["usage"]["stage"]) for r in rows if r.get("usage")]
+    # a call cut off at its token limit is billed and discarded, so buying that step again is not a repeat
+    bought = [(r["cycle"], r["usage"]["stage"]) for r in rows
+              if r.get("usage") and r.get("finish_reason") != "length"]
     assert len(bought) == len(set(bought)), "a completed call was bought again"
     calls = [r for r in rows if r.get("usage")]
     later: list[dict] = []

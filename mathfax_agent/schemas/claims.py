@@ -19,6 +19,16 @@ def _negated(expr: str) -> str:
     return expr[5:-1] if expr.startswith("not (") and expr.endswith(")") else f"not ({expr})"
 
 
+def _quantified(constraint: dict[str, Any]) -> str:
+    """A condition with its quantifiers, without which "op(x, y) != op(y, x)" reads as a law of every pair."""
+    every, some = constraint.get("forall"), constraint.get("exists")
+    if not (every or some):
+        return constraint["expr"]
+    words = [f"for all {', '.join(every)}"] if every else []
+    words += [f"for some {', '.join(some)}"] if some else []
+    return f"({' '.join(words)}: {constraint['expr']})"
+
+
 def claim_statement(spec: dict[str, Any]) -> str | None:
     """One line saying what is claimed, from the dumped specification. None when it states no claim shape."""
     shape = spec.get("claim_shape")
@@ -26,9 +36,13 @@ def claim_statement(spec: dict[str, Any]) -> str | None:
         return None
     constraints = spec.get("constraints") or []
     if spec.get("structure"):
-        conditions = "a proper colouring of the given hypergraph"
+        parts = ["a proper colouring of the given hypergraph"]
     else:
-        conditions = " and ".join(c["expr"] for c in constraints if c["axiom_id"] != NEGATED_CONCLUSION)
+        parts = [_quantified(c) for c in constraints if c["axiom_id"] != NEGATED_CONCLUSION]
+    for symbol in spec.get("symbols") or []:  # declared bounds are conditions of the claim like any other
+        parts += [f"{symbol['name']} {sign} {symbol[end]}" for end, sign in (("lower", ">="), ("upper", "<="))
+                  if symbol.get(end) is not None]
+    conditions = " and ".join(parts)
     if shape == "UNIVERSAL":
         negated = next((c for c in constraints if c["axiom_id"] == NEGATED_CONCLUSION), None)
         if negated is None:

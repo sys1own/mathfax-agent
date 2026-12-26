@@ -61,8 +61,9 @@ asks to show that there is none. UNIVERSAL: it asserts, or asks whether, somethi
 n, ...", "prove x^2 >= 0"). For UNIVERSAL, constraints hold only the stated hypotheses (possibly none) and the extra
 key conclusion holds the claimed statement itself, {{"expr": ..}}, with forall or exists where a finite algebra or
 functional law needs them. Never negate it yourself: the checker searches for a counterexample by negating it. In a
-UNIVERSAL sanity case expected_satisfies is true exactly when the assignment is a counterexample, that is every
-hypothesis holds and the conclusion fails.
+UNIVERSAL draft each sanity case is {{case_id, conclusion_holds, assignment}} instead, with no expected_satisfies:
+conclusion_holds is whether the claimed statement is true at that point. Add hypotheses_hold: false when the point
+breaks a stated hypothesis.
 sort is Int or Nat for INTEGER_SYSTEM, Real for REAL_SEMIALGEBRAIC, POLYNOMIAL_IDEAL and REAL_ROOT, Int for
 FUNCTIONAL_EQUATION and Carrier for FINITE_ALGEBRA. Never change the domain the request names to make it fit.
 The constraints are the conditions on the object the request asks about, each stated once. When the request asks to
@@ -114,6 +115,8 @@ QUANTIFIER_REPAIR = (
     'finite quasigroup use the cancellation laws "op(x, y) == op(x, z) -> y == z" and '
     '"op(y, x) == op(z, x) -> y == z" with forall.')
 
+QUANTIFIER_IN_EXPR = re.compile(r'"expr"\s*:\s*"[^"]*(?:\bforall\b|\bexists\b|[∀∃]|\\u220[03])')
+
 
 def negate_conclusion(data: dict[str, Any]) -> None:
     """Turn a UNIVERSAL draft into its counterexample search. The negation is made here, never by the model."""
@@ -130,6 +133,12 @@ def negate_conclusion(data: dict[str, Any]) -> None:
         raise ValueError("a UNIVERSAL claim needs `conclusion`: the claimed statement as an expression")
     if len(items) > 1 and any(i.get("forall") or i.get("exists") for i in items):
         raise ValueError("give one quantified conclusion, or several unquantified ones")
+    if data.get("problem_class") not in (ProblemClass.FINITE_ALGEBRA.value, ProblemClass.FUNCTIONAL_EQUATION.value):
+        declared = {s.get("name") for s in data.get("symbols") or []
+                    if isinstance(s, dict) and s.get("kind", "VARIABLE") == "VARIABLE"}
+        names = items[0].get("forall")  # "for every n" over declared unknowns is what a free unknown already means
+        if isinstance(names, list) and not items[0].get("exists") and all(n in declared for n in names):
+            items[0] = {"expr": items[0]["expr"]}
     expr = items[0]["expr"] if len(items) == 1 else " and ".join(f"({i['expr']})" for i in items)
     negated = {"axiom_id": NEGATED_CONCLUSION, "expr": f"not ({expr})"}
     if items[0].get("forall"):
@@ -139,6 +148,14 @@ def negate_conclusion(data: dict[str, Any]) -> None:
     hypotheses = [c for c in data.get("constraints") or []
                   if isinstance(c, dict) and c.get("axiom_id") != NEGATED_CONCLUSION]
     data["constraints"] = [{**c, "role": "BACKGROUND_HYPOTHESIS"} for c in hypotheses] + [negated]
+    for case in data.get("sanity_cases") or []:
+        if not isinstance(case, dict):
+            continue
+        holds, premises = case.pop("conclusion_holds", None), case.pop("hypotheses_hold", True)
+        if not isinstance(holds, bool) or not isinstance(premises, bool) or "expected_satisfies" in case:
+            raise ValueError("in a UNIVERSAL claim each sanity case gives conclusion_holds (true or false), and "
+                             "hypotheses_hold: false if the point breaks a hypothesis; not expected_satisfies")
+        case["expected_satisfies"] = premises and not holds  # it satisfies the search iff it is a counterexample
     if data.get("task_mode") in ("EXISTENCE_SYNTHESIS", "REFUTATION_PROOF"):
         data["task_mode"] = "PRIMAL_DUAL_DECIDE"  # both the counterexample and the proof must be searched for
 
@@ -182,6 +199,7 @@ def _draft(provider: Provider, request: str, directive: str, label: str,
             data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
             data["directive_text"] = directive
             questions = _questions(data.pop("questions", None))
+            written = json.dumps(data, separators=(",", ":"))  # as the model wrote it, for a revision
             negate_conclusion(data)
             spec = MathProblemSpec.model_validate(normalise(data))
             compile_problem(spec)
@@ -189,11 +207,11 @@ def _draft(provider: Provider, request: str, directive: str, label: str,
             if getattr(exc, "reason_code", "") == "UNSUPPORTED_DOMAIN":  # a redraft could only change the domain
                 raise SpecError(f"the request cannot be stated faithfully: {exc}", "UNSUPPORTED_DOMAIN") from exc
             error = str(exc)[:500]
-            if re.search(r"\b(forall|exists)\b", error) or "': [" in error:
+            if re.search(r"\b(forall|exists)\b", error) or "': [" in error or QUANTIFIER_IN_EXPR.search(raw):
                 error += f" {QUANTIFIER_REPAIR}"
             continue
         try:  # a specification can compile and still have no Lean statement
-            return run_gate(spec), questions, json.dumps(data, separators=(",", ":"))
+            return run_gate(spec), questions, written
         except SpecError as exc:
             error = str(exc)[:500]
     raise SpecError(f"the request could not be formalised into MathIR: {error}")
@@ -212,7 +230,11 @@ def _diagnosis(report: GateReport, previous: str) -> str:
         try:
             if sanity_evaluator.satisfies_case(report.compiled, case.assignment) != case.expected_satisfies:
                 why = sanity_evaluator.explain(report.compiled, case.assignment)
-                lines.append(f"case {case.case_id}: you said {str(case.expected_satisfies).lower()}; {why}")
+                if report.compiled.spec.claim_shape == "UNIVERSAL":
+                    said = f"you made it {'a' if case.expected_satisfies else 'no'} counterexample"
+                else:
+                    said = f"you said {str(case.expected_satisfies).lower()}"
+                lines.append(f"case {case.case_id}: {said}; {why}")
         except (SpecError, KeyError, TypeError, ValueError, IndexError, ZeroDivisionError) as exc:
             lines.append(f"case {case.case_id} cannot be evaluated: {str(exc)[:120]}")
     lines += [f"{f.code}: {f.detail[:200]}" for f in report.rejections

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -122,6 +124,30 @@ def _decode(text: str, what: str) -> Any:
         raise IntegrityError(f"state.db record {what} is corrupt") from exc
 
 
+def _create(path: Path) -> None:
+    """Put a new database in place with its tables already in it, so that no reader ever finds it without them."""
+    handle, draft = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".new", dir=path.parent)
+    os.close(handle)
+    try:
+        conn = sqlite3.connect(draft, isolation_level=None)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.executescript(SCHEMA)
+        finally:
+            conn.close()  # the last close moves the write-ahead log back into the file
+        os.chmod(draft, 0o644)
+        try:
+            os.link(draft, path)  # unlike a rename, this never replaces a database someone else just made
+        except FileExistsError:
+            pass
+        except OSError:  # no hard links on this filesystem
+            if not path.exists():
+                os.replace(draft, path)
+    finally:
+        for leftover in (draft, f"{draft}-wal", f"{draft}-shm"):
+            Path(leftover).unlink(missing_ok=True)
+
+
 class StateDB:
     """One connection per run. `read_only=True` never creates a database."""
 
@@ -137,6 +163,8 @@ class StateDB:
                 self.conn = sqlite3.connect(f"file:{self.path.resolve()}?mode=ro", uri=True, isolation_level=None)
             else:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
+                if not self.path.exists():
+                    _create(self.path)
                 self.conn = sqlite3.connect(self.path, isolation_level=None)
         self.conn.row_factory = sqlite3.Row
         if not read_only:

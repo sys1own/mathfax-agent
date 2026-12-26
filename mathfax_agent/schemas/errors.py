@@ -54,5 +54,5 @@ class SandboxTimeoutError(MathfaxError):
 
 class ProviderError(MathfaxError):
     def __init__(self, code: str, message: str) -> None:
-        super().__init__(f"{code}: {message}", reason_code=code)
+        super().__init__(message, reason_code=code)
         self.code = code
