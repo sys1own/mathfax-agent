@@ -86,6 +86,7 @@ def _finish(workspace: str, result: RunResult) -> None:
     try:
         formalised = db.get("spec") is not None
         pending = db.get("target") if result.verdict == "PAUSED_AWAITING_SPEC_APPROVAL" else None
+        findings = db.get("audit", {}).get("findings", []) if pending else []
     finally:
         db.close()
     if formalised:
@@ -94,6 +95,9 @@ def _finish(workspace: str, result: RunResult) -> None:
         click.echo("\nFormal statement to approve:\n" + pending["source"])
         click.echo(f"existence:     {pending.get('primal_goal')}\n"
                    f"impossibility: {pending.get('dual_goal') or 'not expressible for this problem class'}")
+        for finding in findings:
+            if finding["severity"] == "WARNING":
+                click.echo(f"warning: {finding['code']}: {finding['detail']}")
     click.echo(f"verdict={result.verdict} reason={result.reason_code} exit={result.exit_code} "
                f"cycles={result.cycles} certificates={len(result.certificates)} spent_usd={result.settled_usd:.6f}")
     if result.message not in ("certified", ""):

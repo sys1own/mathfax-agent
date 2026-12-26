@@ -20,6 +20,10 @@ MATH_WORDS = re.compile(
     r"equations?|inequalit\w+|polynomials?|functions?|magmas?|semigroups?|quasigroups?|groups?|rings?|fields?|"
     r"lattices?|matri(?:x|ces)|sets?|theorems?|lemmas?|prove|disprove|solutions?|roots?|infeasib\w+|feasib\w+|"
     r"satisfiab\w+|commutative|associative|idempotent|modulo|divisib\w+|gcd|ramsey|diophantine)\b", re.I)
+# number puzzles stated wholly in words; narrow phrasings, so that recipes and business prose stay refused
+MATH_PHRASES = re.compile(
+    r"\b(?:(?:square|cube|sum|product|difference) (?:is|equals?) -?\d+|numbers? (?:whose|such that)|"
+    r"perfect (?:square|cube)s?)\b", re.I)
 MATH_SYMBOLS = re.compile(r"(<=|>=|!=|==|[=<>≤≥≠∀∃∑∏√^]|\bmod\b|\d\s*[-+*/]\s*\d|[a-z]\s*\(\s*[a-z])", re.I)
 
 
@@ -64,7 +68,7 @@ def preflight(source: str, allow_file: bool = True) -> Preflight:
         return Preflight(spec, spec.directive_text)
     if len(text) > MAX_PLAIN_CHARS:
         raise _refuse(f"plain-language text is limited to {MAX_PLAIN_CHARS} characters; give MathIR JSON instead")
-    words, symbols = MATH_WORDS.findall(text), MATH_SYMBOLS.findall(text)
+    words, symbols = MATH_WORDS.findall(text) + MATH_PHRASES.findall(text), MATH_SYMBOLS.findall(text)
     if not (len(set(w.lower() for w in words)) >= 2 or (words and symbols) or len(symbols) >= 2):
         raise _refuse("no mathematical problem was recognised in the directive")
     return Preflight(None, text)

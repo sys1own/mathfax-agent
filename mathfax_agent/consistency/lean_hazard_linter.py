@@ -27,12 +27,29 @@ def _constant(node: Node) -> int | None:
     return None
 
 
+def _shape(node: Node, bound: set[str]) -> str:
+    """The term with every quantified variable replaced by the same one."""
+    if node.op == "var" and node.value in bound:
+        return "*"
+    return f"{node.op}:{node.value}({','.join(_shape(a, bound) for a in node.args)})"
+
+
+def _conjuncts(node: Node) -> list[Node]:
+    return [c for a in node.args for c in _conjuncts(a)] if node.op == "and" else [node]
+
+
 def lint(cp: CompiledProblem) -> list[GateFinding]:
     out: list[GateFinding] = []
     ledger = cp.spec.assumptions_ledger
     domain_approved = any(a.hazard_class == "DOMAIN_TYPE" and a.human_approved for a in ledger)
     for c in cp.constraints:
         axiom = c.decl.axiom_id
+        bound = set(c.decl.forall)
+        for part in _conjuncts(c.ast):
+            if bound and part.op == "!=" and _shape(part.args[0], bound) == _shape(part.args[1], bound):
+                out.append(_finding("REJECT", "SELF_DEFEATING_QUANTIFIER",
+                                    f"{axiom}: false whenever the quantified variables are equal, so nothing can "
+                                    "satisfy it; a law that merely fails somewhere needs `exists`"))
         for node in c.ast.walk():
             if node.op == "-" and _is_natural(node, cp):
                 out.append(_finding("WARNING" if domain_approved else "REJECT", "NAT_SUB_TRUNCATION",

@@ -60,6 +60,8 @@ Each Lean certificate records which kernels actually checked it. In this release
 
 A deterministic preflight refuses empty, control-character and non-mathematical requests before a workspace exists. A plain-language request is formalized by the model; a MathIR JSON specification is used as given. Both then pass the autoformalization gate. Without `--approve-spec` the run pauses and prints the Lean statement for approval.
 
+If the gate rejects the model's draft, its findings go back to the model, with exact evaluation of every mislabelled sanity case, for up to two revisions. Because a model could pass by weakening its own examples, a revised statement is never approved in advance: the run pauses even with `--approve-spec`, and the audit records what was rejected. The warning `NO_ACCEPTING_EXAMPLE` means no sanity case satisfies the statement, so check that it does not ask for too much. Measured success rates are in [docs/audit/FORMALIZATION_REPORT.md](docs/audit/FORMALIZATION_REPORT.md).
+
 ### Engines
 
 | Engine | What certifies |
@@ -221,7 +223,7 @@ The server listens on `127.0.0.1:8000`. Everything the page needs is served from
 3. The review card shows the Lean statement, the gate findings, the sanity cases and the assumptions. Editing any field voids the approval.
 4. **Approve Formal Spec & Run** starts the search. The server refuses a run whose digest does not match the reviewed plan.
 
-**Run Verification** goes through the same review and also stops for approval. A plain-language formalization can be rejected by the gate, for example when the model's own sanity cases disagree with its specification; plan again, or give MathIR JSON.
+**Run Verification** goes through the same review and also stops for approval. A plain-language formalization can still be rejected after its revisions; plan again, or give MathIR JSON.
 
 ### While it runs
 

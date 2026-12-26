@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from mathfax_agent.control.deepseek_provider import DeepSeekProvider, load_pricing
-from mathfax_agent.control.live_pipeline import AUTOFORMALIZE_SYSTEM
+from mathfax_agent.control.formalizer import SYSTEM as AUTOFORMALIZE_SYSTEM
 from mathfax_agent.control.llm_two_stage import ProbeRequest
 from mathfax_agent.governance.budget_governor import BudgetGovernor, usage_totals
 from mathfax_agent.schemas.errors import BudgetExhausted, ConfigError, ProviderError
