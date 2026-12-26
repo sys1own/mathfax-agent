@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from fractions import Fraction
 
 from mathfax_agent.composition.engines import finite_model
@@ -147,6 +147,10 @@ def run_gate(spec: MathProblemSpec) -> GateReport:
     if ok:
         sanity, transcript = _sanity_stage(cp, target)
         findings += sanity
+    if not any(case.expected_satisfies for case in cp.spec.sanity_cases):
+        findings.append(GateFinding(
+            stage="D_SANITY_PROBE", severity="WARNING", code="NO_ACCEPTING_EXAMPLE",
+            detail="no sanity case satisfies the specification, so nothing here shows it is not over-constrained"))
     if cp.problem_class in (ProblemClass.REAL_SEMIALGEBRAIC, ProblemClass.POLYNOMIAL_IDEAL):
         if not parity_32pt.atoms_agree(cp, seal_jcs(SealTag.PARITY_REPORT, spec)):
             findings.append(GateFinding(stage="D_SANITY_PROBE", severity="REJECT", code="TRANSLATION_PARITY_FAILED",
@@ -158,6 +162,16 @@ def run_gate(spec: MathProblemSpec) -> GateReport:
         sanity_transcript=tuple(transcript), passed=not any(f.severity == "REJECT" for f in findings))
     return GateReport(spec, cp, target, audit, spec_seal, target_seal,
                       seal_jcs(SealTag.AUTOFORMALIZATION_AUDIT, audit))
+
+
+def annotate(report: GateReport, notes: tuple[GateFinding, ...]) -> GateReport:
+    """Add facts about how the specification came to be, for the reviewer. A note can never pass or fail it."""
+    if not notes:
+        return report
+    if any(note.severity == "REJECT" for note in notes):
+        raise ValueError("a note cannot reject")
+    audit = report.audit.model_copy(update={"findings": report.audit.findings + notes})
+    return replace(report, audit=audit, audit_seal=seal_jcs(SealTag.AUTOFORMALIZATION_AUDIT, audit))
 
 
 def seal_init_lock(report: GateReport, human_approved: bool) -> tuple[InitLock, str]:

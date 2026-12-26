@@ -112,7 +112,7 @@
     items($("review-stages"), STAGES, ([stage, label]) => {
       const own = findings.filter((f) => f.stage === stage);
       const failed = own.some((f) => f.severity === "REJECT");
-      const state = stage === "E_SIGNOFF" ? ["PENDING", "info"]
+      const state = stage === "E_SIGNOFF" ? [own.length ? "REVISED" : "PENDING", "info"]
         : failed ? ["REJECT", "fail"] : own.length ? ["NOTED", "info"] : ["PASS", "ok"];
       const li = el("li");
       const detail = own.map((f) => `${f.code}: ${f.detail}`).join(" | ");
@@ -127,7 +127,8 @@
     items($("review-ledger"), card.assumptions_ledger || [], (a) => el("li", null,
       `${a.hazard_class || "ASSUMPTION"}: "${a.source_phrase}" read as ${a.formal_interpretation}`),
     "no interpretive assumptions were recorded");
-    fill($("review-chips"), (card.clarifications || []).map((q) => el("span", "chip", q)));
+    fill($("review-chips"), (card.clarifications || []).map((q) => el("span", "chip",
+      q.options && q.options.length ? `${q.question} (${q.options.join(" / ")})` : q.question)));
     $("approve-btn").disabled = !card.spec_digest;
     $("review-digest").textContent = card.spec_digest ? `spec_digest ${card.spec_digest.slice(0, 16)}\u2026` : "";
   }
