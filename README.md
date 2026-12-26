@@ -1,6 +1,11 @@
-# Mathfax-Agent
+<h2 align="left">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/mathfax-emblem-light.svg">
+    <img src="mathfax_agent/static/mathfax-emblem.svg" width="72" valign="middle" alt="Mathfax-Agent Emblem">
+  </picture>&nbsp;&nbsp;Mathfax-Agent
+</h2>
 
-Mathfax-Agent is a local command-line workspace for deciding precisely stated mathematical questions: it looks for an object that satisfies them and, at the same time, for a proof that none exists. A language model may propose moves. It never decides whether something is true: that is done by the Lean 4 kernel, independent proof checkers and exact rational arithmetic.
+Mathfax-Agent is a local workspace, on the command line and in the browser, for deciding precisely stated mathematical questions: it looks for an object that satisfies them and, at the same time, for a proof that none exists. A language model may propose moves. It never decides whether something is true: that is done by the Lean 4 kernel, independent proof checkers and exact rational arithmetic.
 
 ---
 
@@ -191,7 +196,56 @@ A small specification:
 
 ---
 
-## 6. Repository layout
+## 6. Web workspace
+
+```bash
+mathfax serve --projects-dir runs/web --open
+```
+
+The server listens on `127.0.0.1:8000`. Everything the page needs is served from the package, with no build step, no external font or script, and a Content Security Policy that allows only its own origin. It reads `DEEPSEEK_API_KEY` from the environment of the server process; the key is never sent to the browser.
+
+| Option | Meaning |
+|---|---|
+| `--projects-dir` | Where projects are kept (required). Each project holds an ordinary workspace that `mathfax audit` accepts. |
+| `--provider` | `deepseek` (default) or `scripted` for offline use. |
+| `--pricing` | Price table to use instead of the packaged one. |
+| `--host`, `--port` | Default `127.0.0.1` and `8000`. There is no authentication, so keep it on the local machine. |
+| `--open` | Open the page in a browser. |
+
+`MATHFAX_WEB_MAX_RUN_USD` caps the budget of any one run (default 1.00 USD). The budget field in the page can only lower it. One verification runs at a time.
+
+### Plan, approve, run
+
+1. Write the problem in plain English, as MathIR JSON or as a Lean-style proposition. Optional hints set the task mode, paradigm, carrier, reconnaissance depth and budget.
+2. **Plan with Flash** drafts the specification and runs the five-stage autoformalization audit. It never searches. A MathIR specification needs no model call; plain English does.
+3. The review card shows the Lean statement, the gate findings, the sanity cases and the assumptions. Editing any field voids the approval.
+4. **Approve Formal Spec & Run** starts the search. The server refuses a run whose digest does not match the reviewed plan.
+
+**Run Verification** goes through the same review and also stops for approval. A plain-language formalization can be rejected by the gate, for example when the model's own sanity cases disagree with its specification; plan again, or give MathIR JSON.
+
+### While it runs
+
+The telemetry deck shows the controller's mode, a primal/dual belief meter, the progress increment, prompt-cache hit rate, time and spend, above a live log that survives a reload. **Pause** finishes the cycle in flight and then stops at a checkpoint. **Stop** also cancels the model call in flight. Both can be resumed. The belief meter only steers the search; it certifies nothing.
+
+### Inspector
+
+| Tab | Contents |
+|---|---|
+| Math Dossier | The sealed `MATH_DOSSIER.md`, one card per certificate with its trust tier and axiom list, and the Lean source or witness. |
+| Exploration Spec | The unsealed `EXPLORATION_SPEC.md`, marked as not evidence. Model commentary is optional and billed outside the project ledger. |
+| Primal–Dual & Lemmas | Search frontier, verified lemmas, obstruction and countermodel cuts, progress log and billing. |
+| Probe & Countermodels | Test a finite size or an exact point against the locked constraints, without any model call. |
+| Audit & Export | Full `mathfax audit` with proof replay, and downloads of the audit bundle, the MathIR JSON and the Lean statement. |
+
+### Projects and slash commands
+
+The left rail lists projects with search, a verdict filter, trash and undo (Ctrl+B hides it). The `@project` link mode decides what choosing a project does: **Auto** opens it, **Resume** continues from its checkpoint, **Iterate** copies its request into a new draft (no certificate carries over) and **Ask** prints a summary from its ledger.
+
+The command bar answers without a model: `/status`, `/audit`, `/dossier`, `/spec`, `/log`, `/probe n=7`, `/probe x=3 y=27` and `/export`.
+
+---
+
+## 7. Repository layout
 
 Imports only point downwards through these layers, which a test enforces.
 
@@ -207,6 +261,9 @@ mathfax_agent/
   governance/     budget, search engine, progress, feedback              (layer 3)
   control/        preflight, prompts, provider, run loop                 (layer 4)
   docs_writer/    dossier, notes, publication, audit                     (layer 5)
+  service/        projects, plan, runs, probe, export, event stream      (layer 5)
+  web/            FastAPI application and security headers               (layer 5)
+  static/         the browser workspace; vendored KaTeX and marked
   cli.py
 crates/mathfax_core_runtime/   exact Farkas, rational SOS, Krawczyk, Clarabel, sealing
 docs/                          specifications, blueprints, verification report
@@ -217,7 +274,7 @@ tests/
 
 ---
 
-## 7. Tests
+## 8. Tests
 
 ```bash
 cargo test --release --manifest-path crates/mathfax_core_runtime/Cargo.toml
@@ -231,7 +288,11 @@ pytest -m "not live"
 ruff check mathfax_agent tests
 ```
 
-The offline suite includes twelve core verification cases, ten search controller cases, tamper and wheel-install tests, and a 100-seed ablation of the search controller. The ablation uses a simulated proposer, so it measures the controller's mechanics and says nothing about how good a particular model is.
+```bash
+for f in mathfax_agent/static/*.js; do node --check "$f"; done
+```
+
+The offline suite includes twelve core verification cases, ten search controller cases, tamper and wheel-install tests, web API, event-stream and static-asset checks, and a 100-seed ablation of the search controller. The ablation uses a simulated proposer, so it measures the controller's mechanics and says nothing about how good a particular model is.
 
 The live tests call the DeepSeek API and spend money, each run under its own cap:
 
@@ -240,8 +301,6 @@ pytest -m live tests/test_live_mathfax_deepseek.py
 ```
 
 Observed results are in [docs/audit/LIVE_BASE_VERIFICATION_REPORT.md](docs/audit/LIVE_BASE_VERIFICATION_REPORT.md).
-
-A web workspace is not part of this release.
 
 ## License
 
