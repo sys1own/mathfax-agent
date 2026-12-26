@@ -230,5 +230,34 @@ def capabilities(as_json) -> None:
             click.echo(f"  {name}: {value}")
 
 
+@main.command()
+@click.option("--projects-dir", required=True, type=click.Path(file_okay=False))
+@click.option("--provider", type=click.Choice(["deepseek", "scripted"]), default="deepseek", show_default=True)
+@click.option("--pricing", type=click.Path(exists=True, dir_okay=False), help="Override the packaged pricing.json.")
+@click.option("--host", default="127.0.0.1", show_default=True)
+@click.option("--port", type=click.IntRange(0, 65535), default=8000, show_default=True)
+@click.option("--open", "open_browser", is_flag=True, help="Open the workspace in the default browser.")
+def serve(projects_dir, provider, pricing, host, port, open_browser) -> None:
+    """Serve the local web workspace. MATHFAX_WEB_MAX_RUN_USD caps the budget of any one run."""
+    import uvicorn
+
+    from mathfax_agent.service.config import ServerConfig
+    from mathfax_agent.web.app import LOCAL_HOSTS, create_app
+
+    config = ServerConfig(Path(projects_dir), provider, pricing)
+    app = create_app(config, allowed_hosts=(host,))
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"
+    click.echo(f"Mathfax-Agent workspace on {url} (per-run cap ${config.max_run_usd:.2f})")
+    if host not in LOCAL_HOSTS:
+        click.echo("warning: there is no authentication; anyone who can reach this address can spend your budget",
+                   err=True)
+    if open_browser:
+        import threading
+        import webbrowser
+
+        threading.Timer(1.0, webbrowser.open, (url,)).start()
+    uvicorn.run(app, host=host, port=port, log_level="warning")
+
+
 if __name__ == "__main__":
     main()

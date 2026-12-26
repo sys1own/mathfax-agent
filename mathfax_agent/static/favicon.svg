@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <title>Mathfax-Agent</title>
+  <path d="M1 32H63" stroke="#38BDF8" stroke-width="6"/>
+  <g fill="#94A3B8">
+    <circle cx="6.5" cy="12" r="5.5"/>
+    <circle cx="57.5" cy="12" r="5.5"/>
+    <circle cx="6.5" cy="52" r="5.5"/>
+    <circle cx="57.5" cy="52" r="5.5"/>
+  </g>
+  <polygon points="32,4 56.25,18 56.25,46 32,60 7.75,46 7.75,18" fill="#8B5CF6"/>
+  <path d="M32 33.5V18M32 33.5L19.5 44.5M32 33.5L44.5 44.5" stroke="#F1F5F9" stroke-width="4.6" stroke-linecap="round"/>
+  <g fill="#F1F5F9">
+    <circle cx="32" cy="33.5" r="6"/>
+    <circle cx="32" cy="17.5" r="5.6"/>
+    <circle cx="19.5" cy="44.5" r="5.6"/>
+    <circle cx="44.5" cy="44.5" r="5.6"/>
+  </g>
+</svg>

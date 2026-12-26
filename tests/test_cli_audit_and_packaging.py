@@ -233,6 +233,11 @@ def test_non_editable_wheel_install(tmp_path) -> None:
     where = subprocess.run([python, "-c", script], cwd=outside, env=env, check=True, capture_output=True,
                            text=True).stdout.splitlines()
     assert where[0].startswith(site) and where[1].startswith(site) and where[2] == "['fast', 'reasoning']"
+    packaged = Path(where[0]).parent / "static"
+    shipped = {p.relative_to(packaged) for p in packaged.rglob("*") if p.is_file()}
+    source = REPO / "mathfax_agent" / "static"
+    assert shipped == {p.relative_to(source) for p in source.rglob("*") if p.is_file()}
+    assert "--projects-dir" in installed("serve", "--help")
     assert json.loads(installed("capabilities", "--json"))["tools"]["rust_core"].startswith(site)
     installed("run", "--spec", json.dumps(specs.QUARTIC), "--workspace", "ws", "--budget-usd", "1",
               "--provider", "scripted", "--approve-spec", code=2)

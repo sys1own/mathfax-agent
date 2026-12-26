@@ -16,6 +16,8 @@ dependencies = [
     "httpx>=0.27",
     "z3-solver>=4.13",
     "cvc5>=1.2",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
 ]
 
 [project.optional-dependencies]
@@ -29,7 +31,7 @@ mathfax = "mathfax_agent.cli:main"
 include = ["mathfax_agent*"]
 
 [tool.setuptools.package-data]
-mathfax_agent = ["pricing.json", "frozen_core/lean/*.lean", "frozen_core/FROZEN_CORE.lock", "_bin/*"]
+mathfax_agent = ["pricing.json", "frozen_core/lean/*.lean", "frozen_core/FROZEN_CORE.lock", "_bin/*", "static/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

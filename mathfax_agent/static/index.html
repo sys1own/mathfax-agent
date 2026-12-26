@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0A0D18" />
+  <title>Mathfax-Agent Workspace</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+  <link rel="stylesheet" href="/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" id="rail-toggle" class="icon-btn" aria-label="Toggle projects (Ctrl+B)" aria-expanded="true" title="Toggle projects (Ctrl+B)">&#9776;</button>
+      <div class="brand">
+        <img src="/mathfax-emblem.svg" width="74" height="32" alt="Mathfax-Agent emblem" />
+        <div class="brand-lockup"><strong>MATHFAX</strong><span>AGENT</span></div>
+        <span class="badge">Formal Math Verification</span>
+      </div>
+    </div>
+    <div class="controls">
+      <label class="inline-label" for="top-mode">Task Mode</label>
+      <select id="top-mode" class="mono-select">
+        <option value="">Auto Primal&#8211;Dual</option>
+        <option value="EXISTENCE_SYNTHESIS">Existence Synthesis</option>
+        <option value="REFUTATION_PROOF">Refutation Proof</option>
+        <option value="PARAMETRIC_FAMILY_SYNTHESIS">Parametric Family</option>
+        <option value="EXTREMAL" disabled>Extremal Optimization (not in this build)</option>
+      </select>
+      <span class="spend mono" id="top-spend" title="Settled spend of the selected project / its cap">$0.0000</span>
+      <button type="button" id="audit-pill" class="audit-badge pending" title="Result of the last offline audit of the selected project">AUDIT: &#8212;</button>
+    </div>
+  </header>
+
+  <div class="layout" id="layout">
+    <aside class="rail" aria-label="Projects">
+      <div class="rail-head">
+        <span class="micro-label">Projects</span>
+        <button type="button" id="new-project" class="link-btn">+ New</button>
+      </div>
+      <input type="search" id="project-search" class="well-input" placeholder="Search projects" aria-label="Search projects" />
+      <select id="verdict-filter" class="mono-select" aria-label="Filter by verdict">
+        <option value="">All verdicts</option>
+        <option value="MODEL_CERTIFIED">Model certified</option>
+        <option value="INFEASIBILITY_PROOF">Infeasibility proof</option>
+        <option value="OPEN_BOUNDARY">Open boundary</option>
+        <option value="CHECKPOINTED">Checkpointed</option>
+        <option value="AWAITING_APPROVAL">Awaiting approval</option>
+        <option value="REFUSED">Refused</option>
+        <option value="STALLED">Stalled</option>
+        <option value="FAILED">Failed</option>
+      </select>
+      <div class="tag-bar">
+        <span class="micro-label" id="tag-label">@project link mode</span>
+        <div class="segmented" role="radiogroup" aria-labelledby="tag-label">
+          <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-tag="Auto" title="Open the project">Auto</button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-tag="Resume" title="Open and continue its search">Resume</button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-tag="Iterate" title="Copy its statement into the composer; nothing certified carries over">Iterate</button>
+          <button type="button" class="seg-btn" role="radio" aria-checked="false" data-tag="Ask" title="Summarise from the ledger without a model call">Ask</button>
+        </div>
+      </div>
+      <button type="button" id="undo-trash" class="ghost-btn" hidden>Undo trash</button>
+      <ul class="projects-list" id="projects-list"></ul>
+    </aside>
+
+    <main class="workspace">
+      <section class="card deck" id="deck" aria-label="Search telemetry">
+        <div class="mode-strip" id="mode-strip">
+          <div class="mode-node" data-mode="MODE_RECON_SCOUT" title="Cycle 0: everything that needs no model call"><span class="node-dot"></span><span class="node-label">Recon Scout</span></div>
+          <span class="mode-conn"></span>
+          <div class="mode-node" data-mode="MODE_PRIMAL_SYNTHESIS" title="Search for a witness"><span class="node-dot"></span><span class="node-label">Primal Synthesis</span></div>
+          <span class="mode-conn"></span>
+          <div class="mode-node" data-mode="MODE_DUAL_OBSTRUCTION" title="Search for a proof of impossibility"><span class="node-dot"></span><span class="node-label">Dual Obstruction</span></div>
+          <span class="mode-conn"></span>
+          <div class="mode-node" data-mode="MODE_CROSS_POLLINATE_LIFT" title="Lift certified small cases to a family"><span class="node-dot"></span><span class="node-label">Cross-Pollinate Lift</span></div>
+          <span class="mode-conn"></span>
+          <div class="mode-node" data-mode="MODE_FORMAL_ASSEMBLY" title="Reserved for assembling a certificate; the current controller does not select it"><span class="node-dot"></span><span class="node-label">Formal Assembly</span></div>
+          <span class="mode-conn"></span>
+          <div class="mode-node" data-mode="MODE_GLOBAL_CLOSURE" title="Last attempts before closing as open"><span class="node-dot"></span><span class="node-label">Global Closure</span></div>
+        </div>
+        <div class="hud">
+          <div class="belief" title="The controller's running estimate that no solution exists. It steers the search and certifies nothing.">
+            <div class="belief-legend"><span class="primal-ink">Primal</span><span class="mono" id="belief-value">p<sup>imp</sup> &#8212;</span><span class="dual-ink">Dual</span></div>
+            <svg class="belief-bar" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">
+              <rect class="belief-track" x="0" y="0" width="100" height="6"></rect>
+              <rect class="belief-primal" id="belief-primal" x="0" y="0" width="0" height="6"></rect>
+              <rect class="belief-dual" id="belief-dual" x="100" y="0" width="0" height="6"></rect>
+            </svg>
+          </div>
+          <dl class="metrics">
+            <div><dt>Cycle</dt><dd class="mono" id="hud-cycle">&#8212;</dd></div>
+            <div><dt>&#916;P<sub>t</sub></dt><dd class="mono" id="hud-delta">&#8212;</dd></div>
+            <div><dt>KV cache</dt><dd class="mono" id="hud-cache">&#8212;</dd></div>
+            <div><dt>Elapsed</dt><dd class="mono" id="hud-elapsed">&#8212;</dd></div>
+            <div><dt>Spent / cap</dt><dd class="mono" id="hud-spend">&#8212;</dd></div>
+          </dl>
+          <div class="hud-actions">
+            <button type="button" id="pause-btn" title="Finish the cycle in flight, then stop at a checkpoint" class="ghost-btn" disabled>Pause</button>
+            <button type="button" id="stop-btn" title="Cancel the model stream now; the last checkpoint is kept" class="ghost-btn danger" disabled>Stop</button>
+          </div>
+        </div>
+        <div class="live-log">
+          <button type="button" id="log-toggle" class="live-log-head" aria-expanded="true" aria-controls="live-log-body">
+            <span class="live-log-dot" id="log-dot"></span><span>Live Processing Log</span><span class="muted mono" id="log-count">0</span>
+          </button>
+          <ol class="live-log-body mono" id="live-log-body" aria-live="polite"></ol>
+        </div>
+      </section>
+
+      <section class="card composer" id="composer">
+        <div class="card-head">
+          <h2 class="section-title">Mathematical Specification<span class="title-sub">plain English, MathIR JSON or a Lean-style proposition</span></h2>
+          <button type="button" id="composer-toggle" class="link-btn" aria-expanded="true" aria-controls="composer-body">Collapse</button>
+        </div>
+        <div id="composer-body">
+          <label class="sr-only" for="directive">Problem statement or formal specification</label>
+          <textarea id="directive" class="well-input mono" rows="5" maxlength="8000" spellcheck="false" placeholder="Decide whether there is a real number x with x^2 + 1 = 0."></textarea>
+          <div class="composer-foot">
+            <span class="composer-msg" id="composer-msg" role="alert" hidden></span>
+            <span class="muted mono" id="directive-count">0 / 8000</span>
+          </div>
+          <div class="parent-pill" id="parent-pill" hidden>
+            <span class="mono" id="parent-id"></span><span class="muted">iterating: nothing certified carries over</span>
+            <button type="button" id="parent-clear" class="link-btn">Remove link</button>
+          </div>
+          <div class="field-grid">
+            <label>Task Mode
+              <select id="task-mode" class="mono-select">
+                <option value="">Auto Primal&#8211;Dual</option>
+                <option value="EXISTENCE_SYNTHESIS">Existence Synthesis</option>
+                <option value="REFUTATION_PROOF">Refutation Proof</option>
+                <option value="PARAMETRIC_FAMILY_SYNTHESIS">Parametric Family</option>
+                <option value="EXTREMAL" disabled>Extremal Optimization (not in this build)</option>
+              </select>
+            </label>
+            <label title="A small preference among strategies; it never excludes one">Paradigm Hint
+              <select id="paradigm-hint" class="mono-select">
+                <option value="">Auto</option>
+                <option value="COMBINATORIAL">Combinatorial</option>
+                <option value="ALGEBRAIC">Algebraic</option>
+                <option value="ANALYTIC">Analytic</option>
+                <option value="INDUCTIVE">Inductive</option>
+              </select>
+            </label>
+            <label title="Told to the formaliser of plain-language requests; a MathIR specification already fixes its domain">Carrier / Domain Hint
+              <select id="carrier-hint" class="mono-select">
+                <option value="">Auto</option>
+                <option value="FINITE">Finite Fin n</option>
+                <option value="INTEGERS">Integers &#8484;</option>
+                <option value="RATIONALS">Rationals &#8474;</option>
+                <option value="REALS">Reals &#8477;</option>
+                <option value="ABSTRACT">Abstract Type</option>
+              </select>
+            </label>
+            <label title="Largest finite carrier swept in cycle 0 (finite algebra only)">Recon Max n
+              <input type="number" id="recon-max" class="well-input mono" min="2" max="11" step="1" placeholder="auto" />
+            </label>
+            <label>Budget Cap (USD)
+              <input type="number" id="budget" class="well-input mono" min="0" step="0.05" value="0.50" />
+            </label>
+          </div>
+          <div class="action-bar">
+            <button type="button" id="run-btn" class="primary-btn">Run Verification</button>
+            <button type="button" id="plan-btn" class="hairline-btn" title="Formalise and check only; nothing is searched">Plan with Flash</button>
+            <span class="muted">Both stop at your approval before any search.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card review" id="review-card" hidden aria-label="Formal spec review">
+        <div class="card-head">
+          <h2 class="section-title">Formal Spec Review &amp; Autoformalization Audit</h2>
+          <span class="verdict-pill verdict-warn" id="review-status">AWAITING APPROVAL</span>
+        </div>
+        <p class="review-note" id="review-note"></p>
+        <div class="review-grid">
+          <div>
+            <span class="micro-label">LeanTargetSpec (0x02)</span>
+            <pre class="code-well" id="review-lean" tabindex="0"></pre>
+            <dl class="kv" id="review-goals"></dl>
+          </div>
+          <div>
+            <span class="micro-label">Locked constraints</span>
+            <div class="math-list" id="review-math"></div>
+            <span class="micro-label">AutoformalizationAudit (0x14)</span>
+            <ul class="stage-list" id="review-stages"></ul>
+            <span class="micro-label">Ground sanity cases</span>
+            <ul class="case-list mono" id="review-cases"></ul>
+            <span class="micro-label">Assumptions ledger</span>
+            <ul class="ledger-list" id="review-ledger"></ul>
+          </div>
+        </div>
+        <div class="chips" id="review-chips"></div>
+        <div class="action-bar">
+          <button type="button" id="approve-btn" class="primary-btn">Approve Formal Spec &amp; Run</button>
+          <button type="button" id="cancel-plan-btn" class="hairline-btn">Cancel Plan</button>
+          <span class="muted mono" id="review-digest"></span>
+        </div>
+      </section>
+
+      <section class="verdict-banner" id="verdict-banner" hidden>
+        <div>
+          <strong id="verdict-title"></strong>
+          <span class="mono" id="verdict-exit"></span>
+          <p id="verdict-note"></p>
+        </div>
+        <button type="button" id="resume-btn" class="hairline-btn" hidden>Resume from checkpoint</button>
+      </section>
+
+      <section class="command-bar card">
+        <form id="command-form" class="command-form">
+          <span class="slash mono">/</span>
+          <label class="sr-only" for="command-input">Zero-token command</label>
+          <input type="text" id="command-input" class="mono" autocomplete="off" spellcheck="false" placeholder="status  audit  dossier  spec  log  probe n=7  probe x=3 y=27  export" />
+        </form>
+        <span class="toolchain-pill" id="toolchain-pill" data-state="unknown"><span class="dot"></span><span id="toolchain-text">Checking toolchain</span></span>
+        <pre class="command-output mono" id="command-output" hidden></pre>
+      </section>
+
+      <section class="card inspector" id="inspector" aria-label="Evidence inspector">
+        <div class="tabs" role="tablist">
+          <button type="button" role="tab" class="tab active" id="tab-dossier" data-tab="dossier" aria-selected="true" aria-controls="panel-dossier">
+            <svg class="seal-glyph" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1l6 3.5v7L8 15l-6-3.5v-7z"></path><path class="tick" d="M5 8.2l2 2 4-4.2"></path></svg>Math Dossier</button>
+          <button type="button" role="tab" class="tab" id="tab-spec" data-tab="spec" aria-selected="false" aria-controls="panel-spec"><span class="amber-dot"></span>Exploration Spec</button>
+          <button type="button" role="tab" class="tab" id="tab-frontier" data-tab="frontier" aria-selected="false" aria-controls="panel-frontier">Primal&#8211;Dual &amp; Lemmas</button>
+          <button type="button" role="tab" class="tab" id="tab-probe" data-tab="probe" aria-selected="false" aria-controls="panel-probe">Probe &amp; Countermodels</button>
+          <button type="button" role="tab" class="tab" id="tab-audit" data-tab="audit" aria-selected="false" aria-controls="panel-audit">Audit &amp; Export</button>
+        </div>
+
+        <div role="tabpanel" id="panel-dossier" class="panel" aria-labelledby="tab-dossier">
+          <p class="empty" id="dossier-empty">Select or start a project to see its sealed dossier.</p>
+          <div id="dossier-content" hidden>
+            <div class="seal-banner" id="seal-banner"></div>
+            <div class="cert-grid" id="cert-grid"></div>
+            <div class="math-list" id="dossier-math"></div>
+            <div class="dossier-split">
+              <article class="markdown" id="dossier-md"></article>
+              <div class="proof-viewer">
+                <label class="micro-label" for="proof-select">Lean proof / witness</label>
+                <select id="proof-select" class="mono-select"></select>
+                <pre class="code-well tall" id="proof-code" tabindex="0"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="panel-spec" class="panel" aria-labelledby="tab-spec" hidden>
+          <div class="unsealed-wall">
+            <div class="unsealed-banner"><strong>[UNSEALED &#183; EXPLORATORY]</strong> Outside every seal. Nothing on this tab is evidence.</div>
+            <div class="action-bar">
+              <button type="button" id="spec-btn" class="hairline-btn amber">Generate / Refresh Spec</button>
+              <label class="check"><input type="checkbox" id="spec-commentary" /> add model commentary (metered, billed to the server, not to the sealed ledger)</label>
+              <span class="muted mono" id="spec-cost"></span>
+            </div>
+            <article class="markdown" id="spec-md"></article>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="panel-frontier" class="panel" aria-labelledby="tab-frontier" hidden>
+          <span class="micro-label">Primal&#8211;Dual frontier</span>
+          <table class="data-table"><thead><tr><th>Node</th><th>Track</th><th>Paradigm</th><th>Status</th><th>Visits</th><th>q</th><th>Certified n</th></tr></thead><tbody id="node-rows"></tbody></table>
+          <div class="two-col">
+            <div>
+              <span class="micro-label">Verified Lemma Pool</span>
+              <ul class="lemma-list mono" id="lemma-list"></ul>
+              <span class="micro-label">Refuted conjectures and retracted branches</span>
+              <ul class="ledger-list" id="refuted-list"></ul>
+            </div>
+            <div>
+              <span class="micro-label">ObstructionCut &amp; CountermodelCut</span>
+              <div class="cut-list" id="cut-list"></div>
+            </div>
+          </div>
+          <span class="micro-label">Billing by cycle</span>
+          <table class="data-table"><thead><tr><th>Cycle</th><th>Calls</th><th>Prompt</th><th>Cached</th><th>Completion</th><th>USD</th></tr></thead><tbody id="billing-rows"></tbody></table>
+          <span class="muted mono" id="billing-head"></span>
+          <span class="micro-label">PROGRESS_LOG.md</span>
+          <pre class="code-well" id="progress-log" tabindex="0"></pre>
+        </div>
+
+        <div role="tabpanel" id="panel-probe" class="panel" aria-labelledby="tab-probe" hidden>
+          <p class="muted">Exact arithmetic against the sealed INIT_LOCK, at $0.00. A probe is not a certificate.</p>
+          <div class="probe-grid">
+            <form id="probe-n-form" class="probe-form">
+              <label for="probe-n">Finite size n (finite algebra: carrier order, or family parameter)</label>
+              <input type="number" id="probe-n" class="well-input mono" min="1" max="100000" step="1" />
+              <button type="submit" class="hairline-btn">Probe n</button>
+            </form>
+            <form id="probe-point-form" class="probe-form">
+              <label for="probe-point">Point as JSON</label>
+              <textarea id="probe-point" class="well-input mono" rows="3" spellcheck="false" placeholder='{"x": 3, "y": "1/2"}'></textarea>
+              <button type="submit" class="hairline-btn">Probe point</button>
+            </form>
+          </div>
+          <div class="probe-result" id="probe-result" hidden>
+            <strong id="probe-summary"></strong>
+            <table class="data-table" id="probe-table"><thead><tr><th>Constraint</th><th>Expression</th><th>Left</th><th>Right</th><th>Residual</th><th>Holds</th></tr></thead><tbody id="probe-rows"></tbody></table>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="panel-audit" class="panel" aria-labelledby="tab-audit" hidden>
+          <div class="audit-banner" id="audit-banner" data-state="pending">Not audited yet.</div>
+          <ul class="check-list mono" id="audit-checks"></ul>
+          <div class="action-bar">
+            <button type="button" id="audit-btn" class="hairline-btn">Run full audit (replays every certificate)</button>
+          </div>
+          <span class="micro-label">Downloads</span>
+          <div class="download-grid">
+            <button type="button" class="download-card" data-export="bundle"><strong>Audit Bundle .zip</strong><span>Dossier, certificates, ledger and manifest; re-auditable offline</span></button>
+            <button type="button" class="download-card" data-export="mathir"><strong>MathIR JSON</strong><span>The formal specification (0x01)</span></button>
+            <button type="button" class="download-card" data-export="lean"><strong>LeanTargetSpec .lean</strong><span>The locked Lean statement (0x02)</span></button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/vendor/katex/katex.min.js"></script>
+  <script src="/vendor/marked.min.js"></script>
+  <script src="/formatters.js"></script>
+  <script src="/inspector.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
