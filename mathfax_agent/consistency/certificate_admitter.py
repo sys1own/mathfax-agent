@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from mathfax_agent.composition.candidate import Candidate
-from mathfax_agent.composition.engines import coloring, finite_model
+from mathfax_agent.composition.engines import coloring, finite_model, integer
 from mathfax_agent.composition.lemma_wiring import THEOREM, assemble, goal_statement, target_body
 from mathfax_agent.frozen_core import axiom_auditor, epistemic_gates
 from mathfax_agent.frozen_core.mathir_compiler import CompiledProblem, p_add, p_const, p_from_json, p_mul
@@ -254,6 +254,9 @@ class CertificateAdmitter:
         if cert.cert_kind == "PartialObstructionLemma":
             statement = cert.evidence.get("goal_statement", "")
             pred = cert.evidence.get("predicate", {})
+            if pred.get("kind") == "congruence":
+                built = integer.congruence_statement(self.cp, pred["lhs"], int(pred["m"]), pred["op"], int(pred["r"]))
+                return built if built == statement else None
             if pred.get("kind") != "residue":
                 return None
             names = list(self.cp.var_names)

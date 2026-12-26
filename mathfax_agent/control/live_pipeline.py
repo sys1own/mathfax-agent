@@ -30,7 +30,12 @@ from mathfax_agent.control.preflight_scope import preflight
 from mathfax_agent.control.run_store import RunStore
 from mathfax_agent.frozen_core.mathir_compiler import CompiledProblem, compile_problem
 from mathfax_agent.governance import primal_dual_engine as search
-from mathfax_agent.governance.budget_governor import BudgetGovernor, usage_totals
+from mathfax_agent.governance.budget_governor import (
+    ROLE_CERTIFY,
+    ROLE_SEARCH,
+    BudgetGovernor,
+    usage_totals,
+)
 from mathfax_agent.governance.feedback_transducer import AdmissionSummary, transduce
 from mathfax_agent.governance.mome_archive import Archive
 from mathfax_agent.governance.progress_functional import ProgressInputs, entailed, score
@@ -140,6 +145,7 @@ class Pipeline:
         self.admitter = CertificateAdmitter(self.cp, target, spec_seal, lock_digest)
         self.budget, self.provider, self.emit, self.options = budget, provider, emit, options
         self.control = control or (lambda: None)
+        self.closing = False  # set once the search budget is spent: one cycle from the protected reserve
         self.table = search.strategies(self.cp)
         self.parametric = spec.task_mode == "PARAMETRIC_FAMILY_SYNTHESIS"
         with store.db.transaction():
@@ -253,7 +259,8 @@ class Pipeline:
                     and nodes.get("P.family") is not None and nodes["P.family"].status == "OPEN")
         mode = next_mode(meta, cycle=cycle, unlifted_models=unlifted, pending_certificate=False)
         meta = meta.model_copy(update={"cycle_index": cycle, "active_mode": mode,
-                                       "closing_reserve_active": self.budget.available_usd() <= 0 and cycle > 0})
+                                       "closing_reserve_active": self.closing
+                                       or (cycle > 0 and self.budget.available_usd() <= 0)})
         rng = search.cycle_rng(self.digest, cycle)
         strategy, proposal, key, repairs, rung_hit, unusable = None, None, None, 0, False, False
 
@@ -266,6 +273,9 @@ class Pipeline:
                                           preferred=self.options.paradigm_hint)
             if strategy is None:
                 return "INCONCLUSIVE_OPEN_BOUNDARY", "ALL_STRATEGIES_EXHAUSTED"
+            if mode in ("MODE_PRIMAL_SYNTHESIS", "MODE_DUAL_OBSTRUCTION"):  # name the track actually drawn
+                mode = "MODE_PRIMAL_SYNTHESIS" if strategy.track == "PRIMAL" else "MODE_DUAL_OBSTRUCTION"
+                meta = meta.model_copy(update={"active_mode": mode})
             node = nodes[strategy.node_id]
             focus = {"node_id": strategy.node_id, "track": strategy.track, "engine": strategy.engine,
                      "actions": list(strategy.actions), "paradigm": strategy.paradigm,
@@ -281,7 +291,8 @@ class Pipeline:
                 p_impossible=search.p_impossible(meta.log_odds_imp))
             request = ProbeRequest(
                 system_a=a + "\n\n" + epoch.block_b_rendered, block_c=block_c, system_b=cc.stage_b_system(),
-                stage_b_suffix=cc.stage_b_suffix(focus), cycle=cycle, focus=focus)
+                stage_b_suffix=cc.stage_b_suffix(focus), cycle=cycle, focus=focus,
+                role=ROLE_CERTIFY if self.closing else ROLE_SEARCH)
             store.put(f"prefix:{cycle:04d}", cc.prefix_lock(a, epoch.block_b_rendered).model_dump())
             self.emit({"type": "cycle_started", "cycle": cycle, "mode": mode, "node": strategy.node_id})
             proposal, error, repairs = self._ask(request)
@@ -380,7 +391,8 @@ class Pipeline:
                     source_node_id=next((s.node_id for s in self.table if s.track == "PRIMAL"), "P.model"),
                     source_cert_blake3=cert.blake3_commitment, source_cert_tag=int(cert.TAG),
                     trust_tier=cert.trust_tier.value,
-                    canonical_predicate_jcs=canonical_jcs({"kind": "model_exists", "order": cert.witness.get("order")}),
+                    canonical_predicate_jcs=canonical_jcs({"kind": "model_exists", "order": cert.witness.get("order"),
+                                                           "witness_kind": _witness_kind(cert)}),
                     estimated_compression_ratio=1.0))
 
         all_certs = certs + new_certs
@@ -397,8 +409,6 @@ class Pipeline:
             events.append("recon_small_models")
         elif witnessed:
             events.append("primal_progress")
-        if any(isinstance(c, PartialObstructionLemma) for c in new_certs):
-            events.append("dual_lemma")
         excluded = set(known.excluded_orders) | {
             int(c.evidence["predicate"]["order"]) for c in new_certs
             if c.evidence.get("predicate", {}).get("kind") == "order_excluded"}
@@ -497,6 +507,8 @@ class Pipeline:
                 f"{word} by the operator before cycle {cycle} was committed; resume continues from the last checkpoint")
 
     def run(self) -> tuple[str, str, str]:
+        """Search until a verdict or a stop. When the search budget can no longer pay for a probe, one closing
+        cycle is paid from the protected reserve (`ROLE_CERTIFY`) and the run then checkpoints."""
         while True:
             done = self.store.cycles()
             cycle = done[-1][0].cycle_index + 1 if done else 0
@@ -512,6 +524,11 @@ class Pipeline:
             try:
                 finished = self.step(cycle)
             except BudgetExhausted as exc:
+                if not self.closing and self.budget.available_usd(ROLE_CERTIFY) > self.budget.available_usd():
+                    self.closing = True
+                    self.emit({"type": "closing_reserve", "cycle": cycle,
+                               "available_usd": round(self.budget.available_usd(ROLE_CERTIFY), 6)})
+                    continue
                 return "BUDGET_EXHAUSTED_CHECKPOINTED", "BUDGET_EXHAUSTED_CHECKPOINTED", str(exc)
             except ProviderError as exc:
                 if exc.code != "PROVIDER_CANCELLED":
@@ -519,9 +536,21 @@ class Pipeline:
                 return self._interrupted("STOP", cycle)
             if finished:
                 return finished[0], finished[1], "certified" if finished[0] in TERMINAL else "open boundary"
+            if self.closing:
+                return ("BUDGET_EXHAUSTED_CHECKPOINTED", "BUDGET_EXHAUSTED_CHECKPOINTED",
+                        "the search budget is spent; the protected closing reserve paid for one final cycle")
 
 
 # ------------------------------------------------------------------------------------------------------ entrypoints
+def _witness_kind(cert: BaseModelWitnessCert) -> str:
+    """What the certified object is, so that no surface has to guess it from a missing order."""
+    if cert.cert_kind == "ExactAlgebraicWitnessCert":
+        values = cert.witness.get("assignment", {}).values()
+        return "integer_point" if all(str(v).lstrip("-").isdigit() for v in values) else "rational_point"
+    return {"ParameterizedFamilyWitnessCert": "infinite_family", "FiniteStructureWitnessCert": "finite_model",
+            "IntervalKrawczykWitnessCert": "root_enclosure"}.get(cert.cert_kind, "construction")
+
+
 def _result(db: StateDB, workspace: str | Path, verdict: str, reason: str, message: str) -> RunResult:
     store = RunStore(db)
     cycles = store.cycles()

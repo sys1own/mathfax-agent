@@ -77,6 +77,18 @@ def sweep_finite(cp: CompiledProblem, lo: int, hi: int, known: Knowledge, max_ne
     return Execution(tuple(outcomes))
 
 
+def _as_congruence(text: str) -> tuple[str, int, str, int] | None:
+    """Split `P % m == r` or `P % m != r` into (P, m, ==, r)."""
+    match = re.fullmatch(r"\s*(.+?)\s*%\s*(\d{1,4})\s*(==|!=)\s*(\d{1,4})\s*", text)
+    if not match:
+        return None
+    lhs, modulus, op, residue = match.groups()
+    node = parse(text)
+    if node.op != op or node.args[0].op != "%":
+        return None  # `%` binds tighter than `+`: without brackets it would apply to the last term only
+    return lhs, int(modulus), op, int(residue)
+
+
 def conjecture(cp: CompiledProblem, text: str, known: Knowledge) -> Execution:
     """Test a conjectured necessary condition: certify it if a proof builder covers it, else look for a
     certified countermodel. A conjecture that is neither stays an unproved heuristic."""
@@ -89,13 +101,17 @@ def conjecture(cp: CompiledProblem, text: str, known: Knowledge) -> Execution:
                                  falsified_conjecture=f"`{text}` refuted by a certified model of order {n}")
         return _rejected("FINITE_SAT_CP_MODEL", f"`{text}` is consistent with every certified model but unproved")
     if cp.problem_class is ProblemClass.INTEGER_SYSTEM:
+        proposed = _as_congruence(text)
+        candidate = integer.congruence_candidate(cp, *proposed) if proposed else None
+        if candidate:
+            return _one(EngineOutcome("CANDIDATE", integer.ENGINE, (candidate,), detail=text.strip()))
         wanted = "".join(text.split()).replace("!=", " != ").replace("==", " == ").replace("%", " % ")
         lemmas = integer.find_lemmas(cp)
         for i, lemma in enumerate(lemmas):
             if lemma.fact and lemma.fact.text() == wanted:
                 candidates = integer.lemma_candidates(cp, lemmas[: i + 1])
                 return _one(EngineOutcome("CANDIDATE", integer.ENGINE, (candidates[-1],), detail=wanted))
-        return _rejected(integer.ENGINE, f"`{text}` is not covered by the residue prover (primes 2, 3, 5, 7)")
+        return _rejected(integer.ENGINE, f"`{text}` is not provable by residue enumeration")
     return _rejected("LEAN_CIC_STRUCTURAL", "conjectures are supported for finite algebra and integer systems")
 
 
@@ -115,9 +131,11 @@ def recon(cp: CompiledProblem, known: Knowledge, max_n: int = 0) -> Execution:
             outcomes.append(EngineOutcome(
                 "CANDIDATE", integer.ENGINE, tuple(integer.lemma_candidates(cp, lemmas)),
                 detail=f"{len(lemmas)} modular necessary conditions"))
-        if any(lem.fact is None for lem in lemmas):
-            return Execution(tuple(outcomes))
         refutation = integer.omega_refutation(cp)
+        if any(lem.fact is None for lem in lemmas):
+            if refutation:
+                outcomes.append(EngineOutcome("CANDIDATE", "LEAN_CIC_STRUCTURAL", (refutation,), detail="omega"))
+            return Execution(tuple(outcomes))
         search = integer.search(cp, [lem.fact for lem in lemmas if lem.fact])
         outcomes.append(search)
         if search.status != "CANDIDATE" and refutation:

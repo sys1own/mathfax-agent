@@ -15,7 +15,7 @@ A request such as "find a non-commutative operation with x*x = x and (x*y)*x = y
 
 - **Both directions at once.** One track builds witnesses (finite models, integer points, parametric families). The other builds obstructions (checked UNSAT proofs, modular lemmas, sum-of-squares identities). A certified obstruction prunes the witness search, and a certified countermodel retracts a false conjecture.
 - **Free work first.** Cycle 0 runs solvers only. Some problems are settled there with no model call at all.
-- **Hard spending limit.** Every model call reserves its worst-case cost against the cap you set before it is sent.
+- **Hard spending limit.** Every model call reserves its worst-case cost against the cap you set before it is sent. One eighth of the cap is held back as a closing reserve: when the rest can no longer pay for a search step, the reserve pays for one final closing step, and the run then checkpoints.
 - **Crash-resumable.** Progress is kept in a local SQLite database. Completed calls are not bought again.
 - **Tamper-evident result.** The dossier is sealed with BLAKE3, and `mathfax audit` re-checks the whole workspace offline, replaying every proof.
 

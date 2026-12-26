@@ -203,12 +203,20 @@
   }
 
   /* ---------------------------------------------------------------- tab 3: primal-dual and lemmas */
+  const WITNESS_WORDS = {
+    integer_point: "Certified integer witness",
+    rational_point: "Certified exact rational witness",
+    root_enclosure: "Certified root enclosure",
+    infinite_family: "Certified infinite family",
+    finite_model: "Certified finite model",
+    construction: "Certified construction",
+  };
   function describePredicate(text) {
     let p;
     try { p = JSON.parse(text); } catch (_) { return text; }
     if (!p || p.kind !== "model_exists") return text;
-    return p.order === null || p.order === undefined ? "a model exists: certified for an infinite family"
-      : `a model of order ${p.order} exists`;
+    if (p.order !== null && p.order !== undefined) return `a model of order ${p.order} exists`;
+    return WITNESS_WORDS[p.witness_kind] || "Certified witness";
   }
   function renderFrontier(f) {
     tableRows($("node-rows"), f.nodes.map((n) => [n.label || n.node_id, n.track, n.paradigm, n.status,

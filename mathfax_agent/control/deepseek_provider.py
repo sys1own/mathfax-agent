@@ -27,8 +27,9 @@ from mathfax_agent.storage.sealing import SealTag, seal_jcs
 
 PRICING_ENV_VAR = "MATHFAX_PRICING_FILE"
 KEY_ENV_VAR = "DEEPSEEK_API_KEY"
-STAGE_A_MAX_TOKENS = 8000
-STAGE_A_RETRY_MAX_TOKENS = 16000
+STAGE_A_MAX_TOKENS = 16384
+"""The reasoning model spends `max_tokens` on its reasoning and its answer together, so this covers both."""
+STAGE_A_RETRY_MAX_TOKENS = 32768
 STAGE_A_SAFE_FLOOR = 5000
 """Never buy a reasoning call with less room than this: smaller ones are mostly truncated and wasted."""
 STAGE_A_HEADROOM = 1.1

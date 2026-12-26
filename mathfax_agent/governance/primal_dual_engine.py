@@ -16,11 +16,12 @@ PRIOR = 1.5
 FORGET = 0.90
 LOG_ODDS_LIMIT = 6.0
 PUCT_C = 1.40
+DUAL_ONLY_BELIEF = 0.80  # below this the primal track always keeps a share
 MAX_NODE_ATTEMPTS = 3
 
 SHIFT = {
     "recon_small_models": -2.0, "all_small_orders_unsat": 1.6, "primal_progress": -0.9,
-    "primal_rejection": 0.35, "dual_lemma": 0.5, "countermodel_cut": -0.6, "friction": 0.0,
+    "primal_rejection": 0.35, "countermodel_cut": -0.6, "friction": 0.0,
 }
 
 
@@ -121,11 +122,15 @@ def reward(state: MetaControllerState, track: str, delta: float) -> MetaControll
 
 
 def choose_track(state: MetaControllerState, rng: random.Random) -> str:
-    """Top-two Thompson sampling tilted by the impossibility belief."""
+    """Top-two Thompson sampling tilted by the impossibility belief.
+
+    The weights stay positive and the challenger is drawn at least 18% of the time, so below
+    `DUAL_ONLY_BELIEF` neither track is ever shut out.
+    """
     p = p_impossible(state.log_odds_imp)
     if state.active_mode == "MODE_GLOBAL_CLOSURE":
         return "DUAL" if p >= 0.5 else "PRIMAL"
-    if state.active_mode == "MODE_DUAL_OBSTRUCTION" or (state.primal_consec_fails >= 5 and p > 0.80):
+    if p >= DUAL_ONLY_BELIEF and (state.active_mode == "MODE_DUAL_OBSTRUCTION" or state.primal_consec_fails >= 5):
         return "DUAL"
     if state.active_mode == "MODE_CROSS_POLLINATE_LIFT":
         return "PRIMAL"
@@ -152,6 +157,12 @@ def select_node(
         if lift:
             return lift[0]
     track = choose_track(state, rng)
+    # a primal strategy that has never run gets the cycle after the first dual one, while belief is moderate
+    untried = not any(n.visits for n in nodes.values() if n.track == "PRIMAL")
+    dual_tried = any(n.visits for n in nodes.values() if n.track == "DUAL")
+    if untried and dual_tried and state.active_mode != "MODE_GLOBAL_CLOSURE" \
+            and p_impossible(state.log_odds_imp) < DUAL_ONLY_BELIEF:
+        track = "PRIMAL"
     candidates = [s for s in open_ if s.track == track] or open_
     parent_visits = sum(n.visits for n in nodes.values())
     beta_qd = 0.50 if tier2_collapse else 0.25

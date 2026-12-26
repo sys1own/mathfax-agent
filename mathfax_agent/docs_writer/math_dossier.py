@@ -63,9 +63,13 @@ def _claim(spec: dict, verdict: dict, witnesses: list) -> list[str]:
 
 def _audit_table(db: StateDB) -> str:
     cycles: dict[int, list[float]] = {}
+    held = [0, 0.0]  # settled amounts with no token usage: worst-case holds of interrupted calls
     for row in db.billing_rows():
         usage = row["payload"].get("usage")
-        if not (row["payload"].get("settled") and usage):
+        if not row["payload"].get("settled"):
+            continue
+        if not usage:
+            held = [held[0] + 1, held[1] + float(row["payload"]["amount_usd"])]
             continue
         acc = cycles.setdefault(int(row["payload"].get("cycle", 0)), [0, 0, 0, 0, 0.0])
         acc[0] += 1
@@ -75,8 +79,14 @@ def _audit_table(db: StateDB) -> str:
         acc[4] += float(row["payload"]["amount_usd"])
     head_seq, head = db.billing_head()
     lines = ["| Cycle | Model calls | Prompt tokens | Cached | Completion | USD |", "|---|---|---|---|---|---|"]
-    lines += [f"| {c} | {int(v[0])} | {int(v[1])} | {int(v[2])} | {int(v[3])} | {v[4]:.6f} |"
-              for c, v in sorted(cycles.items())]
+    rows = [(str(c), [str(int(v[i])) for i in range(4)], v[4]) for c, v in sorted(cycles.items())]
+    if held[0]:
+        rows.append(("Reconciled worst-case holds", [str(held[0]), "-", "-", "-"], held[1]))
+    running, shown = 0.0, 0.0
+    for name, counts, amount in rows:  # round the running total, so that the column adds up to the settled total
+        running += amount
+        value, shown = round(running, 6) - shown, round(running, 6)
+        lines.append(f"| {name} | {' | '.join(counts)} | {value:.6f} |")
     lines += ["", f"Settled total: {db.billing_total_usd():.6f} USD. Ledger rows: {head_seq}. Head: `{head}`."]
     return "\n".join(lines)
 
