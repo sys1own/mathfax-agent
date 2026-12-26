@@ -41,6 +41,9 @@ Each Lean certificate records which kernels actually checked it. In this release
 - A certificate is about the locked formal statement. The five-stage gate catches common formalization mistakes (truncated natural-number subtraction, unguarded division, vacuous hypotheses, sanity cases that disagree), but it cannot prove that the statement is what you meant. Read it before approving.
 - Lean proofs use the core library only. There is no Mathlib.
 - No superposition prover is bundled, so the equational engine is not implemented. SMT `unsat` answers are not replayed as proofs. There is no ODE engine.
+- The SCIP and cvc5 wrappers, the Duhem–Quine failure router (`frozen_core/duhem_quine.py`) and the run state machine (`frozen_core/total_fsm.py`) are present and unit-tested, but the run loop does not call them. It enforces its own repair limit and only checked certificates can produce a verdict.
+- `REAL_ROOT` locates a root in a given interval and has no impossibility statement. Use `REAL_SEMIALGEBRAIC` to decide whether real solutions exist.
+- Real-number problems have their impossibility goal stated over every ordered commutative ring, which includes the reals; a witness is rational.
 - Sum-of-squares search is bounded in degree; integer and finite-model search are bounded in size. A problem outside those bounds ends as open.
 - The seals detect modification of a workspace. They are not signatures and do not identify who produced it.
 
@@ -60,9 +63,10 @@ A deterministic preflight refuses empty, control-character and non-mathematical 
 | Integer systems | Residue lemmas, bounded enumeration witnesses, `omega` refutations |
 | Sum of squares (Clarabel) | Exact rational LDL<sup>T</sup> rounding, then a Lean identity. A floating-point solution alone is rejected |
 | Polynomial ideals | Exact Nullstellensatz certificates |
-| Linear and integer programs | Exact Farkas certificates; SCIP conflict sets as hints |
+| Linear systems | Exact Farkas certificates |
 | Real roots | Krawczyk and Arb enclosures (Tier 2) |
-| Parametric families and functional equations | A general Lean theorem for every parameter value from a stated start |
+| Parametric families | A general Lean theorem for every parameter value from a stated start |
+| Functional equations | A candidate function proved in Lean for all arguments; SMT answers are only hints |
 
 ### Search
 
@@ -93,7 +97,7 @@ Requirements, on Linux (tested) or macOS (not tested):
 - CaDiCaL on the `PATH`
 - On Linux, system BLAS and LAPACK static libraries and the Fortran runtime (for Clarabel's semidefinite cone)
 
-Optional: `pyscipopt` (SCIP) and `python-flint` (Arb), through the `solvers` extra.
+Optional, through the `solvers` extra: `python-flint` (Arb, needed for real-root certificates) and `pyscipopt` (SCIP).
 
 From a source checkout:
 

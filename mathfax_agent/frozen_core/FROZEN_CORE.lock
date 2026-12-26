@@ -2,7 +2,7 @@
   "files": {
     "frozen_core/__init__.py": "1cff0520f9f6e297f64882cc82b0f6e5fce295b669d92746042d556639335ce1",
     "frozen_core/axiom_auditor.py": "7bbb5cb4a8dee83007034659b54a24e2b34824d03bcafb2d0d7c62850fb984e8",
-    "frozen_core/capabilities.py": "eceec83ced1473494f66e900d8fadc29f3dde36b5f19d9e4077d8ec51110f64e",
+    "frozen_core/capabilities.py": "46a6f33f1bf0702efd37a33bb754a6136eb41104cea9704bb1a4a5b7a4827b8a",
     "frozen_core/duhem_quine.py": "41033511cb8ddde34d1b186d82a6e0353782e7406af6beadbefd88d09f4f05fd",
     "frozen_core/epistemic_gates.py": "482f3e80ec7731f152c7ebec51064340cdb86d0329d1b86d6f4b1b9a2bc4bf18",
     "frozen_core/expr_parser.py": "c11cc581d232a5edff9b5b6d0d2b6a285a6fb96d68443945eb670681295f63fd",
@@ -12,7 +12,7 @@
     "frozen_core/mathir_compiler.py": "8c6d80ed3538ee8b1fcce70657c1e8441d386b70ed193498626454eaebe1d798",
     "frozen_core/total_fsm.py": "901b0f47e2c74458d032e9e9996a3c590ffc9989f6af9484f94f2e309d78a9a5"
   },
-  "merkle_blake3": "9c27145ff6b5902356e2f31ce60e707eb225bf4d7013b6a0bed46916b294164c",
+  "merkle_blake3": "028acc2f6e1938614eb96edc29b7aa6a76ec3a244771df69bfcf0dc205fbc06b",
   "runtime_sources": {
     "crates/mathfax_core_runtime/Cargo.toml": "b24ac67ee07787ad2a2d5878a29f991f1922621beff2805f19e6334cac7059b5",
     "crates/mathfax_core_runtime/src/bin/mathfax_core_cli.rs": "9e7de28753bd34f4c3ad918690233bb0220ef2daa942fbd7f328f9a2c39acbf5",
