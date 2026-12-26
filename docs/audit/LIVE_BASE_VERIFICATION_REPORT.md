@@ -110,6 +110,7 @@ errors exiting 2, the code reserved for certified infeasibility.
 
 This covers the twelve core cases, the ten controller cases, the S checks, tamper tests and a non-editable wheel
 install run from outside the source tree.
+The same four gates also passed from a fresh clone with a new virtual environment on Python 3.13.18.
 
 ### Ablation (100 seeds, four tasks, simulated proposer)
 
