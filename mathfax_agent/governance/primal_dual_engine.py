@@ -141,7 +141,7 @@ def choose_track(state: MetaControllerState, rng: random.Random) -> str:
 
 def select_node(
     nodes: dict[str, PrimalDualNode], table: list[Strategy], state: MetaControllerState, archive: Archive,
-    rng: random.Random, recommended: tuple[str, ...] = (), tier2_collapse: bool = False,
+    rng: random.Random, recommended: tuple[str, ...] = (), tier2_collapse: bool = False, preferred: str = "",
 ) -> Strategy | None:
     """Pick the open strategy with the best cost-aware PUCT-EIG score on the chosen track."""
     open_ = [s for s in table if nodes[s.node_id].status == "OPEN"]
@@ -161,6 +161,7 @@ def select_node(
         eig = (0.5 + 0.25 * any(a in recommended for a in s.actions)) / (1 + node.probe_attempts)
         puct = PUCT_C * (eig / max(0.10, s.cost) ** 0.35) * math.sqrt(parent_visits + 1) / (1 + node.visits)
         cut = 0.30 * 0.5 if s.can_cut else 0.0
-        return node.q_value + puct + cut + beta_qd * archive.novelty(s.descriptor), s.node_id
+        hint = 0.25 if preferred and s.paradigm == preferred else 0.0
+        return node.q_value + puct + cut + hint + beta_qd * archive.novelty(s.descriptor), s.node_id
 
     return max(candidates, key=score)

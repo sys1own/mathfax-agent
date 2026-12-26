@@ -141,10 +141,10 @@ def crippled():
     saved = (probe_executor.recon, live_pipeline.rung0, primal_dual_engine.select_node,
              live_pipeline.Pipeline.knowledge, live_pipeline.Pipeline.records, live_pipeline.next_mode)
 
-    def rotation(nodes, table, state, archive, rng, recommended=(), tier2_collapse=False):
+    def rotation(nodes, table, state, archive, rng, recommended=(), tier2_collapse=False, preferred=""):
         return table[(state.cycle_index - 1) % len(table)]
 
-    probe_executor.recon = lambda cp, known: probe_executor.Execution((probe_executor.EngineOutcome(
+    probe_executor.recon = lambda cp, known, max_n=0: probe_executor.Execution((probe_executor.EngineOutcome(
         "NOT_FOUND", "SMT_THEORY_SOLVE", detail="no reconnaissance"),))
     live_pipeline.rung0 = lambda *a: None
     primal_dual_engine.select_node = rotation

@@ -99,12 +99,13 @@ def conjecture(cp: CompiledProblem, text: str, known: Knowledge) -> Execution:
     return _rejected("LEAN_CIC_STRUCTURAL", "conjectures are supported for finite algebra and integer systems")
 
 
-def recon(cp: CompiledProblem, known: Knowledge) -> Execution:
-    """Cycle 0: everything that costs no model call."""
+def recon(cp: CompiledProblem, known: Knowledge, max_n: int = 0) -> Execution:
+    """Cycle 0: everything that costs no model call. `max_n` changes how far finite carriers are swept."""
     cls = cp.problem_class
     if cls is ProblemClass.FINITE_ALGEBRA:
         parametric = cp.spec.task_mode == "PARAMETRIC_FAMILY_SYNTHESIS"
-        return sweep_finite(cp, 2, 7 if parametric else 4, known, max_new_models=2 if parametric else 1)
+        top = max_n if max_n >= 2 else (7 if parametric else 4)
+        return sweep_finite(cp, 2, top, known, max_new_models=2 if parametric else 1)
     if cls is ProblemClass.HYPERGRAPH_COLORING:
         return _one(coloring.recon(cp))
     if cls is ProblemClass.INTEGER_SYSTEM:

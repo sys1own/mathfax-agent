@@ -45,6 +45,12 @@ def commitment(cert: Certificate) -> str:
     return seal_jcs(cert.TAG, cert.model_dump(mode="json", exclude={"blake3_commitment"}))
 
 
+def _lean_label(version: str) -> str:
+    """"Lean (version 4.36.0, x86_64, commit ...)" shortened to "Lean (version 4.36.0)"."""
+    head, cut, _ = version.partition(",")
+    return f"{head})" if cut and head.count("(") > head.count(")") else head
+
+
 def replay_evidence(cp: CompiledProblem, evidence: dict) -> tuple[bool, str]:
     """Re-run the independent (non-Lean) checker named by the evidence."""
     checker = evidence.get("checker")
@@ -171,7 +177,7 @@ class CertificateAdmitter:
         fields = {
             "cert_id": "pending", "init_lock_digest": self.init_lock_digest, "trust_tier": tier,
             "checker_binary_id": " + ".join(x for x in (
-                lean.lean_version.split(",")[0] if lean else "", evidence_name if candidate.evidence.get("checker")
+                _lean_label(lean.lean_version) if lean else "", evidence_name if candidate.evidence.get("checker")
                 else "") if x),
             "lean": lean, "evidence": evidence, **candidate.extra,
         }

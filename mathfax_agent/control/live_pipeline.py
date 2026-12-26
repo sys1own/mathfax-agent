@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any, get_args
 
@@ -54,6 +54,8 @@ MAX_SYNTAX_REPAIRS = 2
 DUAL_ACTIONS = ("OBSTRUCTION_CONJECTURE_PROBE", "EXHAUSTIVE_INFEASIBILITY_CERT")
 TERMINAL = {"CERTIFIED_MODEL_FOUND", "DEFINITIVE_INFEASIBILITY_CERTIFIED", "STALLED_CIRCUIT_BREAKER"}
 Event = Callable[[dict[str, Any]], None]
+Control = Callable[[], str | None]  # "PAUSE" or "STOP" once the operator has asked for it
+_STOPPED = {"PAUSE": ("OPERATOR_PAUSED", "paused"), "STOP": ("OPERATOR_STOPPED", "stopped")}
 
 
 @dataclass
@@ -77,6 +79,10 @@ class RunOptions:
     provider: str = "deepseek"
     pricing_path: str | None = None
     max_cycles: int = MAX_CYCLES
+    task_mode: str = ""  # overrides the specification's task mode when set
+    paradigm_hint: str = ""  # a small preference among strategies of the chosen track
+    carrier_hint: str = ""  # told to the formaliser of a plain-language request
+    recon_max_n: int = 0  # largest finite carrier swept in cycle 0 (0 keeps the default)
 
 
 ProviderFactory = Callable[[BudgetGovernor, RunOptions, Event], Provider]
@@ -118,11 +124,13 @@ def decode_proposal(raw: str) -> tuple[LocalProbeProposal | None, str]:
 # ------------------------------------------------------------------------------------------------------- the loop
 class Pipeline:
     def __init__(self, store: RunStore, spec: MathProblemSpec, target: LeanTargetSpec, lock_digest: str,
-                 spec_seal: str, budget: BudgetGovernor, provider: Provider, emit: Event, max_cycles: int) -> None:
+                 spec_seal: str, budget: BudgetGovernor, provider: Provider, emit: Event, options: RunOptions,
+                 control: Control | None = None) -> None:
         self.store, self.spec, self.target, self.digest = store, spec, target, lock_digest
         self.cp: CompiledProblem = compile_problem(spec)
         self.admitter = CertificateAdmitter(self.cp, target, spec_seal, lock_digest)
-        self.budget, self.provider, self.emit, self.max_cycles = budget, provider, emit, max_cycles
+        self.budget, self.provider, self.emit, self.options = budget, provider, emit, options
+        self.control = control or (lambda: None)
         self.table = search.strategies(self.cp)
         self.parametric = spec.task_mode == "PARAMETRIC_FAMILY_SYNTHESIS"
         with store.db.transaction():
@@ -241,10 +249,12 @@ class Pipeline:
         strategy, proposal, key, repairs, rung_hit, unusable = None, None, None, 0, False, False
 
         if cycle == 0:
-            execution = probe_executor.recon(self.cp, known)
+            self.emit({"type": "cycle_started", "cycle": cycle, "mode": mode, "node": "recon"})
+            execution = probe_executor.recon(self.cp, known, self.options.recon_max_n)
         else:
             recommended = diagnosis.recommended_next_actions if diagnosis else ()
-            strategy = search.select_node(nodes, self.table, meta, archive, rng, recommended)
+            strategy = search.select_node(nodes, self.table, meta, archive, rng, recommended,
+                                          preferred=self.options.paradigm_hint)
             if strategy is None:
                 return "INCONCLUSIVE_OPEN_BOUNDARY", "ALL_STRATEGIES_EXHAUSTED"
             node = nodes[strategy.node_id]
@@ -460,7 +470,8 @@ class Pipeline:
             store.put("unusable_run", unusable_run)
         self.emit({"type": "cycle_completed", "cycle": cycle, "delta_p": receipt.delta_total,
                    "diagnosis": packet.causal_scope, "certificates": len(all_certs),
-                   "spent_usd": self.budget.spent_usd})
+                   "spent_usd": self.budget.spent_usd, "mode": meta.active_mode,
+                   "p_impossible": round(search.p_impossible(meta.log_odds_imp), 6)})
 
         if verdict:
             return verdict, verdict
@@ -470,6 +481,12 @@ class Pipeline:
             return "INCONCLUSIVE_OPEN_BOUNDARY", "OPEN_BOUNDARY_STALL"
         return None
 
+    @staticmethod
+    def _interrupted(signal: str, cycle: int) -> tuple[str, str, str]:
+        reason, word = _STOPPED[signal]
+        return ("INCONCLUSIVE_OPEN_BOUNDARY", reason,
+                f"{word} by the operator before cycle {cycle} was committed; resume continues from the last checkpoint")
+
     def run(self) -> tuple[str, str, str]:
         while True:
             done = self.store.cycles()
@@ -477,13 +494,20 @@ class Pipeline:
             verdict = self.terminal_verdict(self.store.certificates())
             if verdict:
                 return verdict, verdict, "certified"
-            if cycle > self.max_cycles:
+            if cycle > self.options.max_cycles:
                 return ("INCONCLUSIVE_OPEN_BOUNDARY", "CYCLE_LIMIT",
-                        f"no terminal certificate within {self.max_cycles} probe cycles")
+                        f"no terminal certificate within {self.options.max_cycles} probe cycles")
+            signal = self.control()
+            if signal:
+                return self._interrupted(signal, cycle)
             try:
                 finished = self.step(cycle)
             except BudgetExhausted as exc:
                 return "BUDGET_EXHAUSTED_CHECKPOINTED", "BUDGET_EXHAUSTED_CHECKPOINTED", str(exc)
+            except ProviderError as exc:
+                if exc.code != "PROVIDER_CANCELLED":
+                    raise
+                return self._interrupted("STOP", cycle)
             if finished:
                 return finished[0], finished[1], "certified" if finished[0] in TERMINAL else "open boundary"
 
@@ -512,52 +536,81 @@ task_mode ({_choices(TaskMode)}; use PRIMAL_DUAL_DECIDE when unsure), directive_
 symbols [{{name, kind: VARIABLE|OPERATION|FUNCTION, sort: Int|Nat|Real|Carrier, arity, lower, upper}}] where lower and
 upper are integer strings and are left out when absent, constraints [{{axiom_id, expr, role: {_choices(Role)}}}],
 sanity_cases (at least three {{case_id, expected_satisfies, assignment}}, computed by hand, with at least one failing
-case). Leave out every key you do not need.
+case). Every value in an assignment is an exact rational: an integer or a string such as "3/4". Never write roots,
+powers or other expressions; pick other points instead. expected_satisfies is what exact substitution of that assignment
+gives, so check each one. The request may have no solution: then every case is false. Never invent a satisfying case.
+Also give assumptions_ledger [{{assumption_id, source_phrase, formal_interpretation, hazard_class:
+DOMAIN_TYPE | NON_DEGENERACY | ORDER_STRICTNESS | COMPACTNESS | OTHER}}] listing each choice you made that the request
+did not state, and, only if the request is genuinely ambiguous, questions [{{question, options: [two to four short
+answers]}}] (at most three). Leave out every other key you do not need.
 The unknowns of INTEGER_SYSTEM, REAL_SEMIALGEBRAIC, POLYNOMIAL_IDEAL and REAL_ROOT are VARIABLE symbols: do not put
 them in forall or exists. Only FINITE_ALGEBRA and FUNCTIONAL_EQUATION constraints use forall: [..] or exists: [..].
 structure {{vertices, colors, hyperedges}} is for HYPERGRAPH_COLORING only, which has no constraints.
 REAL_ROOT is only for locating a root of one equation in one variable inside an interval the request gives, as
 root_box: [["lo", "hi"]]. To decide whether real solutions exist at all, use REAL_SEMIALGEBRAIC.
 Expressions use + - * / % ^ gcd() and == != <= >= < >. A finite algebra has exactly one binary operation
-"op" of sort Carrier. Never use natural-number subtraction; use Int."""
+"op" of sort Carrier. Never use natural-number subtraction; use Int.
+An expr never contains quantifiers: write {{"expr": "op(op(x, y), x) == y", "forall": ["x", "y"]}}. A finite algebra
+sanity case is {{"assignment": {{"table": [[..], ..]}}}}, the full n by n table of op with entries 0 to n-1."""
 
 
-def _formalize(provider: Provider, directive: str) -> MathProblemSpec:
+def _questions(raw: Any) -> list[dict[str, Any]]:
+    """The formaliser's clarification questions, bounded and reduced to plain strings."""
+    out = []
+    for item in raw if isinstance(raw, list) else []:
+        if not (isinstance(item, dict) and isinstance(item.get("question"), str)):
+            continue
+        options = [str(o)[:120] for o in item.get("options") or [] if isinstance(o, str)][:4]
+        out.append({"question": item["question"][:200], "options": options})
+    return out[:3]
+
+
+def _formalize(provider: Provider, directive: str, carrier_hint: str = "") -> tuple[MathProblemSpec, list]:
     error = ""
+    request = directive if not carrier_hint else (
+        f"{directive}\n\nComposer hint (not part of the request): the unknowns range over {carrier_hint}.")
     for attempt in range(3):
-        user = directive if not error else f"{directive}\n\nYour previous object was rejected: {error}"
+        user = request if not error else f"{request}\n\nYour previous object was rejected: {error}"
         raw = provider.complete(AUTOFORMALIZE_SYSTEM, user, label=f"autoformalize_{attempt}", max_tokens=1600)
         try:
             data = json.loads(raw[raw.find("{"): raw.rfind("}") + 1])
             data["directive_text"] = directive
+            questions = _questions(data.pop("questions", None))
+            for entry in data.get("assumptions_ledger") or []:
+                if isinstance(entry, dict):
+                    entry.pop("human_approved", None)  # only the operator approves an assumption
             spec = MathProblemSpec.model_validate(data)
             compile_problem(spec)
-            return spec
+            return spec, questions
         except (ValueError, ValidationError, SpecError) as exc:
             error = str(exc)[:500]
     raise SpecError(f"the request could not be formalised into MathIR: {error}")
 
 
 def start_run(source: str, workspace: str | Path, options: RunOptions, approve: bool = False,
-              on_event: Event | None = None, provider_factory: ProviderFactory = make_provider) -> RunResult:
+              on_event: Event | None = None, provider_factory: ProviderFactory = make_provider,
+              control: Control | None = None, allow_file: bool = True) -> RunResult:
     """Refusals raised by preflight happen before the workspace is created."""
     emit = on_event or (lambda _e: None)
-    pre = preflight(source)
+    pre = preflight(source, allow_file)
     if (Path(workspace) / DB_NAME).is_file():
         raise SpecError(f"{workspace} already holds a run; use `mathfax resume`")
     db = StateDB(workspace)
     try:
         store = RunStore(db)
-        db.put("config", {"budget_usd": options.budget_usd, "provider": options.provider,
-                          "pricing_path": options.pricing_path, "max_cycles": options.max_cycles})
+        db.put("config", asdict(options))
         spec = pre.spec
         if spec is None:
             budget = BudgetGovernor(db, options.budget_usd)
             try:
-                spec = _formalize(provider_factory(budget, options, emit), pre.directive)
+                spec, questions = _formalize(provider_factory(budget, options, emit), pre.directive,
+                                             options.carrier_hint)
+                db.put("clarifications", questions)
             except BudgetExhausted as exc:
                 return _result(db, workspace, "BUDGET_EXHAUSTED_CHECKPOINTED", "BUDGET_EXHAUSTED_CHECKPOINTED",
                                str(exc))
+        if options.task_mode:
+            spec = MathProblemSpec.model_validate({**spec.model_dump(mode="json"), "task_mode": options.task_mode})
         report = run_gate(spec)
         store.put("spec", report.spec.model_dump(mode="json"))
         store.put("target", report.target.model_dump(mode="json"))
@@ -570,14 +623,14 @@ def start_run(source: str, workspace: str | Path, options: RunOptions, approve: 
         if not approve:
             return _result(db, workspace, "PAUSED_AWAITING_SPEC_APPROVAL", "PAUSED_AWAITING_SPEC_APPROVAL",
                            "review the formal specification, then run `mathfax resume --approve-spec`")
-        return _locked_run(db, workspace, options, emit, provider_factory, approve)
+        return _locked_run(db, workspace, options, emit, provider_factory, approve, control)
     finally:
         db.close()
 
 
 def resume_run(workspace: str | Path, approve: bool = False, budget_usd: float | None = None,
                max_cycles: int | None = None, on_event: Event | None = None,
-               provider_factory: ProviderFactory = make_provider) -> RunResult:
+               provider_factory: ProviderFactory = make_provider, control: Control | None = None) -> RunResult:
     emit = on_event or (lambda _e: None)
     if not (Path(workspace) / DB_NAME).is_file():
         raise SpecError(f"no run to resume in {workspace}")
@@ -592,7 +645,7 @@ def resume_run(workspace: str | Path, approve: bool = False, budget_usd: float |
             config["max_cycles"] = max_cycles
         db.put("config", config)
         previous = db.get("verdict") or {}
-        options = RunOptions(config["budget_usd"], config["provider"], config["pricing_path"], config["max_cycles"])
+        options = RunOptions(**{f.name: config[f.name] for f in fields(RunOptions) if f.name in config})
         if not db.get("audit")["passed"]:
             return _result(db, workspace, "INCONCLUSIVE_OPEN_BOUNDARY", "AUTOFORMALIZATION_REJECTED",
                            previous.get("message", "rejected"))
@@ -602,13 +655,13 @@ def resume_run(workspace: str | Path, approve: bool = False, budget_usd: float |
         if db.get("init_lock") is None and not approve:
             return _result(db, workspace, "PAUSED_AWAITING_SPEC_APPROVAL", "PAUSED_AWAITING_SPEC_APPROVAL",
                            "approval is still required: `mathfax resume --approve-spec`")
-        return _locked_run(db, workspace, options, emit, provider_factory, approve)
+        return _locked_run(db, workspace, options, emit, provider_factory, approve, control)
     finally:
         db.close()
 
 
 def _locked_run(db: StateDB, workspace: str | Path, options: RunOptions, emit: Event,
-                provider_factory: ProviderFactory, approve: bool) -> RunResult:
+                provider_factory: ProviderFactory, approve: bool, control: Control | None = None) -> RunResult:
     store = RunStore(db)
     spec = MathProblemSpec.model_validate(db.get("spec"))
     target = LeanTargetSpec.model_validate(db.get("target"))
@@ -631,7 +684,7 @@ def _locked_run(db: StateDB, workspace: str | Path, options: RunOptions, emit: E
         raise IntegrityError("the verification core changed since this run was locked")
     budget = BudgetGovernor(db, options.budget_usd)
     pipeline = Pipeline(store, spec, target, digest, lock.spec_seal, budget,
-                        provider_factory(budget, options, emit), emit, options.max_cycles)
+                        provider_factory(budget, options, emit), emit, options, control)
     emit({"type": "locked", "init_lock": digest})
     result = _result(db, workspace, *pipeline.run())
     emit({"type": "finished", "verdict": result.verdict, "exit_code": result.exit_code,
